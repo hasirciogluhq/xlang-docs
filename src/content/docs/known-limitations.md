@@ -14,9 +14,7 @@ Each entry is one intentional gap or one open decision. Everything not listed he
 - **Windows paths are Latin-1:** the file API widens a path byte by byte; only `fsListDir` converts UTF-8 to UTF-16.
 - **A Windows fd is a truncated handle:** it is the low 32 bits of the handle, and a socket fd carries bit 30.
 - **Windows links and permissions:** only the read-only attribute is mapped, a symbolic link's file or directory kind is fixed when it is created, creating one needs Developer Mode, and `readLink` does not read junctions.
-- **No `DllMain`:** a DLL built with `--emit=shared` runs neither its `@init` and `@entry` on load nor its `@fini` on unload, so the host calls `_xl_initAll` and `_xl_finiAll`.
 - **No `try` on Windows:** the register snapshot of `try` is not written for Windows, so `try` is an error there.
-- **macOS dylib `@fini` needs an unload:** `__mod_term_func` runs only when the image is unloaded, which neither a process exit nor the stdlib does.
 - **Linux hooks are checked in Docker only:** the Linux `_start` stub and the `.init_array`/`.fini_array` hooks run only in the Docker e2e legs, and the shared-library load test runs on macOS only.
 - **Linux links statically:** `-l<name>` needs a static archive on the linker's search path, and dynamic linking (PT_INTERP, PLT/GOT) is not implemented.
 
@@ -57,10 +55,9 @@ Each entry is one intentional gap or one open decision. Everything not listed he
 - **HIR does not fold constants:** `N * 2` is folded only in code generation.
 - **Gaps met while writing `xl`:** a `define` cannot hold an array of `str`, and `for x in [&a, &b]` yields `**T`, which method calls do not dereference.
 - **`try` unwinds by frame pointers:** foreign frames and separately compiled modules are not unwound, a function with cleanup keeps its locals in memory and is not inlined, and a cleanup that panics while unwinding is not handled.
-- **One init table per executable:** a prebuilt archive's `@init` functions run only when the host calls that archive's `_xl_initAll`; per-archive tables are an open decision.
 - **Reachability roots are coarse:** every vtable and interface method is a root, so a used class or impl is kept whole, and a reachable path keeps its `@library` imports.
 - **Debug info has no struct or class types.**
-- **`--incremental` caches objects only:** semantic analysis still runs for every module.
+- **`--incremental` caches objects only:** semantic analysis still runs for every module, every function of a module other than the root is code-generated whether or not it is reached, and the root object, which holds the generic instances and drop glue, is generated again whenever any module changes.
 
 ## Packages (`xl pkg`, `xlang.toml`, `xlang.lock`)
 

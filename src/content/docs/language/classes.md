@@ -44,8 +44,8 @@ class Dog : Animal {
 - A class may declare `fn init(self, params...)`. Constructors take their parameters after `self`, may be overloaded, and return nothing (`E0722` otherwise).
 - A class may declare at most one `fn drop(self)`. A destructor takes only `self`, returns nothing, and is neither `virtual` nor `override` (`E0722` otherwise).
 - `T(args)` builds a new object: it is zeroed, its vptr is set, then `init` runs on it.
-- A class **with** an `init` cannot be built with a field literal; `T { ... }` is then `E0723`. A class **without** one keeps the field literal.
-- A derived `init` runs the base `init` that takes no arguments first. When the base has constructors but none without arguments, the derived `init` is `E0722`.
+- A class **with** an `init`, or with a base class that declares one, cannot be built with a field literal; `T { ... }` and `new T { ... }` are then `E0723`. Any other class keeps the field literal.
+- A derived class runs the `init` without arguments of the nearest base class that declares an `init`: a derived `init` runs it first, and `T()` of a derived class without an `init` runs it alone. When that base has constructors but none without arguments, the derived class is `E0722`, at its `init`, or at its name when it has none (it would otherwise be built zeroed).
 - Inside an `init`, `self.f = v` on a droppable field is a raw store: the field holds zeroed memory there, so the old value is not dropped.
 
 ## Drop and moves
@@ -56,7 +56,7 @@ A class *needs drop* when it has a `drop` method, or a field or base class that 
 - The drop runs the user `drop` body, then the drop of each field that needs drop in reverse declaration order, then the base class drop. A tuple drops its elements in reverse order.
 - Moving a droppable local by value (a `local` initializer, the right side of an assignment, a by-value argument, a tuple element, a `return` value) is a move, and its drop is cancelled. A temporary passes its ownership on.
 - Moving a field, an element or `*p` by value is `E0720`; take its address instead.
-- An inherent `impl T { fn name(self, ...) }` turns each method into the free function `T.name`. Bare `self` there means the target by value (`self: T`), the form operators take; `self: *T` spells the pointer form, which is what a struct method normally writes. Calling a by-value `self` method through a pointer would have to move the class out of the pointer, so the call is `E0781`: write `self: *T` in the impl, or call the method on an owned value.
+- An inherent `impl T { fn name(self, ...) }` turns each method into the free function `T.name`. Bare `self` there means the target by value (`self: T`), the form operators take; `self: *T` spells the pointer form, which is what a struct method normally writes. Calling a by-value `self` method through a pointer would have to move the class out of the pointer, so the call is `E0781`: write `self: *T` in the impl, or call the method on an owned value. The same holds for an operator of the impl applied to `*p` (`*p + x`, `-*p`); a module-level operator that takes `*p` by value is `E0720`.
 - A class or tuple that needs drop cannot be a struct field or a global (`E0721`); use a class field or a `*T` made with `new`. An array whose element type needs drop is also `E0721`, because arrays do not drop their elements. A droppable element belongs in a `Vec<T>`, which drops its elements when it is dropped.
 - A class with a vptr drops through it: slot 0 of every vtable holds the drop of the class itself (a C++ virtual destructor), so `delete p` and `__builtin_drop(p)` through a base pointer run the drop of the real class. An `@repr(c)` hierarchy mirrors the C++ vtable and has no such slot.
 - A class without a vptr drops statically. Dropping through a base pointer when some derived class has its own drop would skip that drop, so it is `E0766`: add a `virtual` method to the base, or drop through the derived type.

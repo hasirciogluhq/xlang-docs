@@ -23,7 +23,7 @@ This document describes how the compiler turns a program into an executable, sha
 - Prebuilt object files and archives named on the command line after the program root: `xlc main.xl vendor/fast.o vendor/libz.a`, or `xl build main.xl vendor/fast.o vendor/libz.a` (executables and shared libraries only).
 - For an executable, the compiler-generated entry stub (see below).
 - Nothing else: there is no C runtime, no implicit `-lc`, no `-pthread`. Memory routines such as `memcpy` are stdlib code exported with C names.
-- `--incremental` writes one object per module into a cache directory (`--cache-dir`, default `.xlc-cache` next to the output) and reuses unchanged ones.
+- `--incremental` writes one object per module into a cache directory (`--cache-dir`, default `.xlc-cache` next to the output) and reuses unchanged ones. An object is named by a hash of the build configuration, the compiler build (a hash of the `xlc` executable), the module's source and the hashes of the modules it imports, so a changed module, a module it depends on, other flags or another compiler build give a new object. A module's object holds every function and global of that module; the root module's object also holds the generic instances and drop glue any module asks for, so it is written again whenever any module changes.
 
 An object or static library built by xlang contains the stdlib modules it imported, so one meant to be linked into another xlang program is built without the stdlib (plain `xlc lib.xl --emit=obj`, no `-M std`), or the link fails with duplicate symbols.
 
