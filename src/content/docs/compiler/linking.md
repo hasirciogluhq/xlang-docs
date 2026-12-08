@@ -9,11 +9,11 @@ This document describes how the compiler turns a program into an executable, sha
 ## Pipeline
 
 ```text
-.xl sources -> parse/check -> codegen (LLVM) -> object (.o / .obj) -> link -> executable / shared library
-                                                              \-> in-process archiver -> static library
+.xl sources -> parse/check -> HIR -> MIR (optimizer) -> code generator -> object (.o / .obj) -> linker -> executable / shared library
+                                                                                     \-> archiver -> static library
 ```
 
-`xlc file.xl` runs the whole pipeline (`xl build file.xl` runs it with the project's stdlib and packages, see [The xl tool](/compiler/cli/)). `--emit` selects where it stops or what it produces: `exe` (default), `obj`, `ir`, `bc`, `header`, `static` (archive), `shared`. `-o -` writes `obj`, `ir`, `bc` and `header` to stdout. `xl run file.xl` builds into a temporary executable and runs it.
+Every stage is part of `xlc` and written in xlang: the code generator of each CPU, the object writers (ELF, Mach-O, COFF), the archiver and the linker. No external compiler, assembler or linker runs. `xlc file.xl` runs the whole pipeline (`xl build file.xl` runs it with the project's stdlib and packages, see [The xl tool](/compiler/cli/)). `--emit` selects where it stops or what it produces: `exe` (default), `obj`, `header`, `static` (archive), `shared`. `-o -` writes `obj` and `header` to stdout. `xl run file.xl` builds into a temporary executable and runs it.
 
 ---
 
@@ -29,17 +29,17 @@ An object or static library built by xlang contains the stdlib modules it import
 
 ---
 
-## Linkers per OS
+## The linker
 
-The compiler runs an external linker found on `PATH`; it is not bundled:
+The compiler links with its own linker; nothing has to be on `PATH`:
 
-| Target OS | Tool | Notes |
-|-----------|------|-------|
-| Linux | `ld.lld` or `ld` | `-nostdlib -static`, entry `_start`, `--gc-sections`, `-l<name>` for used `@library` names; `-shared` for shared libraries |
-| macOS | `ld64.lld` | entry `_start`, `-dead_strip`, `-syslibroot <SDK>` and `-l<name>` for used `@library` names, `-dylib` for shared libraries |
-| Windows | `lld-link` | `/nodefaultlib`, entry `mainCRTStartup`, `/subsystem:console`, `/dll` for shared libraries |
+| Target OS | Output | Notes |
+|-----------|--------|-------|
+| Linux | ELF | static program with entry `_start`; a dynamic program with `--crt`; `.so` shared libraries |
+| macOS | Mach-O | entry `_start`, dyld load commands, chained fixups and the ad-hoc code signature arm64 needs; `.dylib` shared libraries |
+| Windows | PE | entry `mainCRTStartup`, console subsystem, import tables written directly (no import libraries); `.dll` shared libraries |
 
-If the tool is missing, the build fails with a message naming it; `--emit=obj` needs no linker. Cross-compilation uses `--target <triple>` and needs a linker for that target.
+The same linker serves every target, so cross-compilation needs only `--target <triple>`. `--link-arg` passes `-LDIR`, `-lNAME`, `-Wl,-rpath,DIR`, `/libpath:DIR` and input files to it.
 
 ---
 
@@ -58,21 +58,21 @@ declare fn helper(x: i32) -> i32
 
 - A `declare`d function that no module of the compilation defines produces warning `W0301`; the final link then fails with an undefined symbol unless something else supplies it.
 - `@library("name")` works on all three OSes, and only for declarations that the program reaches (see "Reachability pruning" below):
-  - Windows: the compiler generates an import library for each named DLL from the declared symbols (with `llvm-dlltool`, so no Windows SDK is needed) and passes it to `lld-link`.
-  - macOS: each used library name is passed as `-l<name>`, with `-syslibroot` set to the SDK from `xcrun --show-sdk-path`, so `@library("System")` links `libSystem`.
-  - Linux: each used library name is passed as `-l<name>` after the objects. The link is static, and the compiler adds no search path, so the archive must be found by the linker or named on the command line.
+  - Windows: the linker writes the import table for each named DLL (`<name>.dll`, lowercase) from the declared symbols, so no import library and no Windows SDK is needed.
+  - macOS: a library that is not part of libSystem is searched in the `-L` directories, the SDK and `/usr/local/lib` (`libNAME.tbd`, `.dylib`, then `.a`); `@library("System")` binds to `libSystem`.
+  - Linux: a static program takes `libNAME.a` from the `-L` directories; a shared library or a `--crt` program takes `libNAME.so` first. A library found nowhere is an error.
 - OS libraries may be declared in any stdlib area (for example `std/thread` may create a thread through a library call); user code reaches them only through stdlib functions.
 
 ## Reachability pruning
 
-Before code generation the compiler removes every function and global that no root reaches (`src/hir/prune.cpp`). The roots are `@entry`, every `@init` and `@fini` function, every `register(role)` function, the hooks codegen calls by name (`panic`, `alloc`, `free`, `unwind`), every vtable and interface method, the C functions LLVM may call implicitly (`memcpy`, `memmove`, `memset`, `memcmp`, `bcmp`, `bzero`), and, for libraries and objects, every `export` and `export(c)` symbol. An executable linked with prebuilt objects or libraries (`xlc main.xl peer.o`) keeps every `export(c)` function as well, since that code may call back into it. Everything else is kept only if reachable from a root through calls, function values, constructors, globals and cleanup bodies. The `@library` imports of the removed functions are never linked. The stdlib panic path writes through `sysWriteFile`, which does not reach the Windows socket code, so a program that does not use sockets does not import `ws2_32`.
+Before code generation the compiler removes every function and global that no root reaches (`src/hir/prune.xl` of xlc). The roots are `@entry`, every `@init` and `@fini` function, every `register(role)` function, the hooks codegen calls by name (`panic`, `alloc`, `free`, `unwind`), every vtable and interface method, the C-named memory functions kept by name (`memcpy`, `memmove`, `memset`, `memcmp`, `bcmp`, `bzero`), and, for libraries and objects, every `export` and `export(c)` symbol. An executable linked with prebuilt objects or libraries (`xlc main.xl peer.o`) keeps every `export(c)` function as well, since that code may call back into it. Everything else is kept only if reachable from a root through calls, function values, constructors, globals and cleanup bodies. The `@library` imports of the removed functions are never linked. The stdlib panic path writes through `sysWriteFile`, which does not reach the Windows socket code, so a program that does not use sockets does not import `ws2_32`.
 
 ---
 
 ## Static and shared output
 
-- `--emit=static` archives the program's objects in-process (no `ar`).
-- `--emit=shared` links a shared library (`-shared`, `-dylib` or `/dll`); no entry stub is added.
+- `--emit=static` writes the archive itself (GNU, BSD or COFF flavor by target OS).
+- `--emit=shared` links a shared library (ELF `.so`, Mach-O `.dylib` or PE `.dll`); no entry stub is added.
 - `--emit=header` writes a C header for `export`ed items.
 - `export(c)` keeps a symbol name unmangled so C code can link to it, and it uses the target's C calling convention, so the header's by-value structs match the code: System V AMD64 ([psABI 3.2.3](https://gitlab.com/x86-psABIs/x86-64-ABI)) on Linux and macOS x86-64, [AAPCS64](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst) on arm64, and the [Microsoft x64 convention](https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention) on Windows x86-64. `declare` imports use the same convention.
 

@@ -22,7 +22,7 @@ Every release holds one archive per OS and CPU and a combined `checksums.txt` (`
 
 `os` is `linux`, `darwin` or `windows`, `arch` is `amd64` or `arm64`. A tag that contains `-` (`v1.0.0-rc.1`) is a pre-release.
 
-The compiler links with LLVM's linkers, which must be on `PATH`: `ld.lld` on Linux, `ld64.lld` on macOS (`brew install lld`), `lld-link` on Windows. See [Linking](/compiler/linking/).
+The compiler needs no other tool: it writes the objects and links the executables and libraries itself, for every target. See [Linking](/compiler/linking/).
 
 ## Install script
 
@@ -138,7 +138,7 @@ The script scans the well-known places, prints a numbered list, and asks which e
 | Leftovers | `.xl.new.*` of an interrupted install | `%TEMP%\xl-install-*` |
 | Editors | the `xlang.xlang` extension of VS Code, VS Code Insiders, VSCodium and Cursor | the same |
 
-A binary counts only when its bytes carry the xlang marker (`hasirciogluhq` in `xl`, `_xl_initAll` in `xlc`), so another tool named `xl` (Xen's) is never listed. A file in a system directory such as `/usr/local/bin` is removed through `sudo`. A project's `.xlang/cache` belongs to the project and stays (`xl pkg clean` empties it); `lld` is left as well.
+A binary counts only when its bytes carry the xlang marker (`hasirciogluhq` in `xl`, `_xl_initAll` in `xlc`), so another tool named `xl` (Xen's) is never listed. A file in a system directory such as `/usr/local/bin` is removed through `sudo`. A project's `.xlang/cache` belongs to the project and stays (`xl pkg clean` empties it).
 
 | Option (`uninstall.sh`) | Environment variable | Meaning |
 |-------------------------|----------------------|---------|

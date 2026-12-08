@@ -32,7 +32,7 @@ This document describes the syntax, types, module system and compiler-provided f
 
 ## Overview
 
-xlang is a low-level, statically typed language compiled with LLVM. There is no libc and no C runtime: the compiler knows only the language, the CPU primitives and a closed list of builtins, and everything else (printing, memory allocation, `memcpy`, threads, sockets, HTTP, TLS) is ordinary xlang code in `std/`.
+xlang is a low-level, statically typed language. Its compiler, `xlc`, is self-hosted: it is written in xlang, and its code generators, object writers and linker are its own code. There is no libc and no C runtime: the compiler knows only the language, the CPU primitives and a closed list of builtins, and everything else (printing, memory allocation, `memcpy`, threads, sockets, HTTP, TLS) is ordinary xlang code in `std/`.
 
 Design points:
 

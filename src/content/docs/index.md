@@ -2,7 +2,7 @@
 title: xlang documentation
 ---
 
-xlang is a low-level systems language. Its compiler is written in C++ and uses LLVM for code generation. Its standard library is written in xlang and lives in `std/`. There is no C runtime: the compiler knows only the language, the CPU primitives and a closed list of builtins, and everything that happens at run time is ordinary xlang code.
+xlang is a low-level systems language. Its compiler, `xlc`, is self-hosted: it is written in xlang and builds itself, and every backend stage (the code generators of each CPU, the object writers and the linker) is its own xlang code. Its standard library is written in xlang and lives in `std/`. There is no C runtime: the compiler knows only the language, the CPU primitives and a closed list of builtins, and everything that happens at run time is ordinary xlang code.
 
 Source files use the `.xl` extension. This site is the only documentation source for the project; people and AI tools read the same pages.
 
