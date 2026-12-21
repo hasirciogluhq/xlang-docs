@@ -30,6 +30,7 @@ The standard library is written in xlang and lives in its own repository, [`hasi
 - `std/cloud`: an S3 client. See [Cloud storage](/std/cloud/).
 - `std/runtime`: panic, unwinding and stack switching. See [Runtime](/compiler/runtime/).
 - `std/testing`: the test framework. See [Testing](/compiler/testing/).
+- `std/meta`, `std/derive`: writing attribute functions (`parseDecl`, `Source`), and the derives `equality`, `display` and `hashKey`. See [Attribute functions and `@derive`](/language/#attribute-functions-and-derive).
 - `std/sys`: the native OS layer (system calls on Linux and macOS, library calls on Windows). User code reaches it only through the areas above. See [System calls](/std/syscalls/).
 
 Every function is documented in its file header, which names the specification it implements (RFC number or official page).
