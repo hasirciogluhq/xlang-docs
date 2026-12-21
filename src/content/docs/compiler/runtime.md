@@ -6,7 +6,7 @@ The compiler owns the language, types, layout, CPU primitives and compile-time f
 
 ## Roles
 
-`register(role) decl` makes a declaration global and exported under a role. There are four.
+`register(role) decl` makes a declaration global and exported under a role. There are seven.
 
 | Role | Signature | Called by |
 |---|---|---|
@@ -14,6 +14,9 @@ The compiler owns the language, types, layout, CPU primitives and compile-time f
 | `alloc` | `fn(size: usize, align: usize) -> *void` | `new T` |
 | `free` | `fn(p: *void)` | `delete p` |
 | `unwind` | `fn(i32, *usize, *u8)` | the landing pads of `try` |
+| `args` | `fn(argc: *i32) -> **u8` | the Windows entry, for an `@entry` that takes `argc` and `argv` |
+| `test` | `fn(name: *u8, site: *u8, body: fn())` | a `--test` build, once per `@test` function, before the entry ([Inline tests](/compiler/testing/#inline-tests-test)) |
+| `testMain` | `fn(argc: i32, argv: **u8) -> i32` | a `--test` build: the entry of the test program |
 
 A declaration that does not fit its role is `E0503`; `register(start)` is an unknown role, also `E0503`.
 

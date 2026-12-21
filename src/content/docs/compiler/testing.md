@@ -6,6 +6,28 @@ The tests of the standard library live in the `xl-std` repository (`xl-std/test/
 
 One rule decides where a test goes: when the code under test reaches an OS-specific call (a syscall or an OS library: files, sockets, processes, clocks, threads, entropy, stdout/stderr, abort, unwinding, the loader), it is an end-to-end program; otherwise it is a unit suite, and only that.
 
+## Inline tests (`@test`)
+
+A unit test can be written next to the function it tests, in the same file:
+
+```xlang
+from "std/testing" import assert
+
+fn add(a: i32, b: i32) -> i32 { return a + b }
+
+@test fn addWorks() {
+    assert!(add(1, 2) == 3)
+}
+```
+
+- `@test fn name()` is a module-level function with no generics, no parameters and no return type (`E0790` otherwise). It sits in the module it tests, so it may be private and may call private functions.
+- A test fails when it panics: a failed `assert!`, a bounds check, a failed contract, an explicit `panic`.
+- An ordinary build links no test: nothing calls one. `xlc --test` builds a test program instead: every `@test` function of the program's own modules (not of its packages or the stdlib) is collected, and the entry is the test runner of `std/testing`, not the program's `@entry`. `xl test` does this for the project ([`xl test`](/compiler/cli/#inline-tests)).
+- `test` is a builtin definition, true under `--test`: `#if test ... #endif` keeps helpers for the test build. It is rarely needed, because code only the tests call is not linked anyway.
+- The compiler knows no runner: it calls the functions registered for the roles `test` (`fn(name: *u8, site: *u8, body: fn())`, once per test, before the entry) and `testMain` (`fn(argc: i32, argv: **u8) -> i32`, the entry). `std/testing` registers both; without them `xlc --test` is `E0791`.
+
+`*.test.xl` files stay for suites that need their own program; end-to-end tests stay separate programs.
+
 ## Language unit tests (`*.test.xl`)
 
 ```

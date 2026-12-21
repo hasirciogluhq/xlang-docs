@@ -10,7 +10,7 @@ xl init [main|lib]                   a new project in the current directory
 xl run [flags] [file.xl] [args...]   build and run a program; arguments after the file go to it
 xl build [flags] [file.xl]           build an executable (or what --emit asks for)
 xl check [flags] [file.xl]           type-check without writing anything
-xl test [flags] [patterns...]        build and run the *.test.xl files, several at a time
+xl test [flags] [patterns...]        run the inline @test functions and the *.test.xl files
 xl env [--json] [file.xl]            the compiler, stdlib and module roots a build of the file uses
 xl fmt [flags] [paths...]            format the .xl files under the paths in place
 xl pkg <command>                     packages: add, install, update, remove, list, clean
@@ -85,7 +85,7 @@ xlc <file> <objects and libraries> -M std=<stdlib> --import std -DfeatureDefault
 ## Testing: `xl test`
 
 ```bash
-xl test                              # every *.test.xl under the current directory
+xl test                              # the inline tests of the project, then every *.test.xl under the current directory
 xl test net/ json                    # the files under net/, and the files whose path contains "json"
 xl test 'crypto/**/*.test.xl' -x rsa # a glob, without the files that contain "rsa"
 xl test -q -j 4 --fail-fast          # 4 at a time, output of failures only, stop at the first failure
@@ -123,6 +123,37 @@ Time   812 ms
 | `-- <args...>` | pass the arguments to every test program |
 
 Every other flag goes to the compiler for each file (`-O2`, `-D NAME=VALUE`, `--safety=checked`, `--target`, ...). `-o`, `--output`, `--emit` and `--check` are `E0740`, because `xl test` chooses each file's executable itself. Values take the forms `-j 4`, `-j4`, `--jobs 4` and `--jobs=4`.
+
+### Inline tests
+
+A unit test can sit next to the code it tests, in the same file, as a `@test` function ([Inline tests](/compiler/testing/#inline-tests-test)). Without a pattern, `xl test` first runs the inline tests of the project: each program root, `index.xl` and then `main.xl` of the `[package] root` (else of the current directory), is built with `xlc --test` and run. The results stream in as each test ends:
+
+```
+inline src/index.xl
+  ✓ addWorks (0 ms)
+  ✗ addBroken (src/index.xl:5)
+      assertion failed
+  ✗ crashes (src/index.xl:6)
+      killed by signal 11
+  ✓ afterCrash (0 ms)
+
+Tests  2 failed, 2 passed (4 inline tests, 0 files, 8 at a time)
+```
+
+- The test program writes one JSON object per line and `xl test` prints each one as it arrives (below).
+- A test that panics fails with the panic message and the next test runs. A test that kills the program (a signal, an exit) fails with that reason, and the program is started again after it.
+- A test both roots reach (a module `main.xl` imports from the library) is reported once.
+- `--list` names the roots as `PATH (inline)`. A pattern runs only files, no inline tests. A compiler without `--test` runs none.
+
+The test program `xlc --test` builds takes the arguments `--format=json`, `--from=N` (skip the first N tests) and names (run only the tests whose name contains one); `xl test -- <args>` passes more. Its JSON lines:
+
+```
+{"event":"start","count":4}
+{"event":"run","index":0,"name":"addWorks","site":"src/index.xl:4"}
+{"event":"pass","index":0,"name":"addWorks","site":"src/index.xl:4","ns":464}
+{"event":"fail","index":1,"name":"addBroken","site":"src/index.xl:5","ns":1773,"message":"assertion failed"}
+{"event":"done","passed":2,"failed":2,"ns":31000}
+```
 
 ## The build environment
 
