@@ -437,8 +437,36 @@ define SYS_WRITE = 0x2000004
 - Directives are `#if`, `#elif`, `#else`, `#endif`, `#ifdef`, `#ifndef` and `#error`; the condition is a normal expression. Inactive regions are only lexed.
 - Predefined names: `os`, `arch`, `pointerWidth`, `endian`, `debug`, `optLevel`, and `featureXxx` for each stdlib feature. `-D NAME[=VALUE]` and `-U NAME` set or remove user definitions.
 - `define NAME = expr` is a compile-time constant.
-- `define f(x: expr) { ... }` defines a hygienic macro; parameter kinds are `expr`, `type`, `ident`, `block` and `items`. A macro is invoked as `f!(...)`. There is no stringification.
+- `macro f(x: expr) { ... }` defines a hygienic macro, called `f!(...)`. See [Macros](#macros).
 - `staticAssert(cond)` fails the build when `cond` is false.
+
+### Macros
+
+```xlang
+macro max(a: expr, b: expr) { a > b ? a : b }
+
+macro sum(items: expr...) { 0 for x in items... { + x } }
+
+export macro forward(f: ident, args: expr...) { f(args...) }
+```
+
+- A parameter is `name: kind`, the kind one of `expr`, `type`, `ident`, `block` and `items`. An `expr` argument stays one operand, whatever it is made of.
+- A `local` in the body never clashes with a name of the caller.
+- `export macro` makes the macro importable. An importer gets every exported macro of a module it imports.
+- The last parameter may be variadic, `items: kind...`: it takes the arguments left over, also none.
+  - `items...` in the body is all of its arguments, separated by commas. With no argument the comma next to it goes too: `f(1, items...)` is `f(1)`.
+  - `for x in items... { tokens }` repeats the tokens once per argument; `for x, i in items...` also gives the argument's number from 0. It may stand between statements, items or fields, or inside an expression.
+- There is no stringification. A call that names no macro in scope is `E0004`.
+
+A function macro is a function that runs at compile time on the text of the call's arguments and returns the source that replaces the call:
+
+```xlang
+@macro export fn sql(input: str) -> str { ... }
+
+local q = sql!(SELECT name FROM users WHERE id = 3)
+```
+
+The arguments must be xlang tokens with balanced brackets. Comments are not in `input`, and a macro call in it is not expanded. The function is called by its plain name, not through a namespace, and it runs under the rules of [compile-time calls](#compile-time-calls).
 
 ### Compile-time calls
 
@@ -464,7 +492,7 @@ struct Point {
 - A last `[]str` parameter takes the remaining arguments, any number of them, each as text: an identifier or an integer as written, a string without its quotes, `key=value` for a keyed argument.
 - A use sits on a struct, class, enum or function. An attribute that names no attribute function is left to the compiler (`@repr`, `@entry`); on a field it is only passed in the description, which is how a derive is configured per field.
 - `@derive(a, b)` is the same as `@a @b`: each name must be an attribute function in scope, run with no arguments.
-- The generated source may import modules and implement interfaces. An attribute on a generated item is not expanded. `xlc --dump-expanded` prints the source each module's attributes generate.
+- The generated source may import modules and implement interfaces. Generated source may use attributes and macros again, up to 8 rounds. `xlc --dump-expanded` prints the source generated for each module.
 - A bad definition or use is `E0784`; a failed run is `E0782` or `E0783`.
 
 The description has one fact per line. The first line is the kind and the name (`struct P`, `class C`, `enum E`, `fn f`), then, in declaration order:
@@ -495,7 +523,7 @@ struct Point {
 
 - `equality`: `fn ==`, true when every field is equal (a `String` field compares its text).
 - `display`: `impl Display`, the text `Point { x: 1, Y: 2 }`. A field of another type calls its own `display`.
-- `hashKey`: `impl HashKey`, so the type can key a `HashMap`. A field of another type uses its own `hashKey` and `equalsKey`.
+- `hashKey`: `impl HashKey`, so the type can key a `HashMap`. A field of another type uses its own `hashKey` and `equalsKey`; so do the type arguments of a generic type, which must therefore implement `HashKey`.
 - `@skip` leaves a field out of all three; `@rename("name")` changes the name `display` writes.
 
 ---
