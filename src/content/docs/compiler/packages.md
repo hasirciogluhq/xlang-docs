@@ -28,6 +28,7 @@ The project root is the directory of the nearest `xlang.toml`, searched upward f
 [package]
 name = "myapp"                       # optional, informational
 root = "src"                         # optional: imports of this package resolve under src/
+edition = "2027-q1-merve"            # optional: the language edition of this package's modules
 
 [dependencies]
 "github.com/user/repo" = "v1.2.0"    # exact release tag
@@ -41,7 +42,7 @@ root = "src"                         # optional: imports of this package resolve
 
 Rules:
 
-- Only `[dependencies]` and `root` in `[package]` are read; every other table and key is kept as written.
+- Only `[dependencies]`, and `root` and `edition` in `[package]`, are read; every other table and key is kept as written.
 - A dependency key is a **repository path**: `host.tld/segment/...`. The first segment contains a dot; no segment is empty, `.` or `..`, or contains a space or `\`; `std` is not a dependency name. Keys are quoted (they contain `.` and `/`). A key listed twice is `E0740`.
 - A value is a version string, or an inline table with one reference (`version`, `tag`, `branch` or `rev`), `source`, or `path` alone. Two references, or `path` with anything else, is `E0740`. Without a reference the entry is `version = "latest"`. Any other key is `E0740`, so typos do not pass silently.
 - The references:
@@ -57,6 +58,7 @@ Rules:
 - `source` replaces the default URL `https://<repository path>.git`. It may be any URL `git` understands (ssh, https, `file://`) or a directory (`./` and `../` are relative to the manifest).
 - `latest` and `branch` are allowed in a **project** manifest only. A package that others depend on must pin a release tag, a `tag` or a `rev` for its own dependencies (`E0742`). The lock keeps `latest` and `branch` reproducible.
 - `[package] root` is the directory, relative to the manifest, where the package's imports resolve: with `root = "src"`, `import "github.com/user/repo"` reads `src/index.xl` and `import "github.com/user/repo/sub"` reads `src/sub.xl`. It is set by the package itself, so its users never write `/src` in an import. It must stay inside the package: an absolute path, a `\`, a `:` or a `..` segment is `E0740`. `"."` and no `root` mean the manifest's directory. It applies wherever the package is used: from the cache, as a `path` dependency, and as a `[modules]` checkout in `xlang.local.toml`. The package's own `xlang.toml` stays at the repository root, next to `root`.
+- `[package] edition` is the language edition the package's modules are written in, by its name (`2027-q1-merve`; `xlc --help` names the newest). The project's edition reaches the compiler as `--edition <edition>`, a package's own as `--edition <repository>=<edition>`, so a package keeps its edition whatever the project uses. A package that names none, and the stdlib, are compiled in the project's edition; a project that names none gets the compiler's newest. An empty value is `E0740`; the compiler refuses an edition it does not know.
 - The file is a TOML subset, one entry per line: bare and basic-quoted keys, basic strings, one-line inline tables and `#` comments. LF and CRLF line ends are both accepted.
 
 ## xlang.lock

@@ -55,7 +55,7 @@ xl init               # the same, in the current directory (its name is the dire
 xl init lib           # a library project in the current directory
 ```
 
-- **The kind.** `main` (an executable, the default) writes `src/main.xl`; `lib` (a package others import) writes `src/lib.xl` and an `index.xl` that re-exports it. Both write an `xlang.toml` with `[package] root = "src"` and a `.gitignore` that ignores `.xlang/`. Without a kind and with a terminal, `xl` asks `main or lib?`; without a terminal (a script, CI) the kind is `main`.
+- **The kind.** `main` (an executable, the default) writes `src/main.xl`; `lib` (a package others import) writes `src/lib.xl` and an `index.xl` that re-exports it. Both write an `xlang.toml` with `[package] root = "src"` and the newest language `edition`, and a `.gitignore` that ignores `.xlang/`. Without a kind and with a terminal, `xl` asks `main or lib?`; without a terminal (a script, CI) the kind is `main`.
 - **Nothing is overwritten.** A directory that already has an `xlang.toml`, or a `src/main.xl`, `src/lib.xl` or `src/index.xl`, is refused (`E0740`), and nothing is written. `new` also refuses an existing directory that is not empty; `init` works in place by definition.
 - **`xl run` finds the program.** Without a file, `xl run`, `xl build` and `xl check` use `main.xl` of the project root, then `main.xl` of its `[package] root` — the scaffolded `src/main.xl` — then `main.xl` of the current directory.
 - **Next steps.** An executable runs with `xl run`. A library is pushed as a repository and added to a project with `xl pkg add <host/user/repo>` ([Packages](/compiler/packages/)).
@@ -79,8 +79,10 @@ Every build hands the compiler its environment, then the caller's flags:
 
 ```
 xlc <file> <objects and libraries> -M std=<stdlib> --import std -DfeatureDefaultAllocator=true \
-    -M <repository>=<dir> ...  <[build] flags of xlang.local.toml>  <your flags>
+    --edition <edition> -M <repository>=<dir> --edition <repository>=<edition> ...  <[build] flags of xlang.local.toml>  <your flags>
 ```
+
+An `--edition` is passed only where an `xlang.toml` names one ([Packages](/compiler/packages/#xlangtoml)).
 
 ## Testing: `xl test`
 
@@ -114,7 +116,7 @@ Time   812 ms
 | Flag | Meaning |
 |------|---------|
 | `-x`, `--exclude <pattern>` | drop the files the pattern selects; repeatable, same forms as a pattern |
-| `-j`, `--jobs <n>` | build and run `n` files at once (default: one per CPU) |
+| `-j`, `--jobs <n>` | build and run `n` files at once (default: one per CPU); the compilers running side by side share the CPUs |
 | `-q`, `--quiet` | print a file's output only when it fails |
 | `--fail-fast` | after the first failure, end the files still building or running and start no more |
 | `--list` | print the selected files, one per line, and run nothing |
@@ -143,7 +145,7 @@ Tests  2 failed, 2 passed (4 inline tests, 0 files, 8 at a time)
 - The test program writes one JSON object per line and `xl test` prints each one as it arrives (below).
 - A test that panics fails with the panic message and the next test runs. A test that kills the program (a signal, an exit) fails with that reason, and the program is started again after it.
 - A test both roots reach (a module `main.xl` imports from the library) is reported once.
-- `--list` names the roots as `PATH (inline)`. A pattern runs only files, no inline tests. A compiler without `--test` runs none.
+- `--list` names the roots as `PATH (inline)`. A pattern runs only files, no inline tests. The test runner is part of the stdlib; with a stdlib that has none, `xl test` says that the inline tests are skipped.
 
 The test program `xlc --test` builds takes the arguments `--format=json`, `--from=N` (skip the first N tests) and names (run only the tests whose name contains one); `xl test -- <args>` passes more. Its JSON lines:
 
@@ -162,7 +164,7 @@ The compiler, the stdlib, the package roots and the extra flags of a file come f
 | Layer | Sets | Source |
 |-------|------|--------|
 | 1. The active toolchain | compiler, stdlib | `$XLANG_HOME/toolchain.toml` (`xlc = "<tag>"`, `std = "<tag>"`), written by `xl lc` and `xl std` |
-| 2. `xlang.toml` | package roots | each `xlang.lock` entry maps to `.xlang/cache/<repository>@<tag>`, each `path` dependency to its directory |
+| 2. `xlang.toml` | package roots, language editions | each `xlang.lock` entry maps to `.xlang/cache/<repository>@<tag>`, each `path` dependency to its directory; `[package] edition` of the project and of each package |
 | 3. `xlang.local.toml` | compiler, stdlib, package roots, flags | `[toolchain] xlc/std`, `[modules]`, `[build] flags` ([Packages](/compiler/packages/#xlanglocaltoml)) |
 | 4. Environment | compiler, stdlib | `$XLC` (a compiler binary), `$XLANG_STD` (a stdlib directory) |
 | 5. Command line | stdlib | `--std=<dir>` |
@@ -177,24 +179,25 @@ xl env [--json] [--std=<dir>] [file.xl]
 
 Prints the environment a build of the file would use, without building. A project that is not ready (no toolchain, a package missing from the cache) is reported in the output, not as a failure, because editors ask for every file they open; the exit status is 0 unless the arguments are wrong.
 
-The text form has one `name value` line per item (`file`, `project`, `xlc`, `std`, one `module` per root, one `flag` per local flag, one `missing` per absent package, and `problem`). `--json` prints one compact JSON object, which the VS Code extension reads:
+The text form has one `name value` line per item (`file`, `project`, `edition` when the project names one, `xlc`, `std`, one `module` per root, one `flag` per local flag, one `missing` per absent package, and `problem`). `--json` prints one compact JSON object, which the VS Code extension reads:
 
 | Key | Type | Meaning |
 |-----|------|---------|
 | `file` | string | the absolute path of the program root |
 | `project` | string | the directory of `xlang.toml`; empty outside a project |
+| `edition` | string | `[package] edition` of the project; empty when it names none |
 | `xlc` | string | the compiler binary |
 | `xlcTag` | string | its toolchain tag; empty when layer 3–5 chose the compiler |
 | `std` | string | the stdlib directory |
 | `stdTag` | string | its toolchain tag; empty when layer 3–5 chose the stdlib |
-| `modules` | `[{name, dir}]` | the package roots, `std` not included |
+| `modules` | `[{name, dir, edition}]` | the package roots, `std` not included, each with its own edition or an empty string |
 | `flags` | `[string]` | `[build] flags` of `xlang.local.toml` |
 | `arguments` | `[string]` | every compiler argument but the file and the caller's flags |
 | `missing` | `[string]` | packages the project needs that are not in the cache |
 | `problem` | string or null | why a build cannot start, as `error[CODE]: message (fix: ...)` |
 
 ```json
-{"file":"/p/main.xl","project":"/p","xlc":"/home/u/.xlang/xlc/v1.0.0/xlc","xlcTag":"v1.0.0","std":"/home/u/.xlang/std/v1.2.2","stdTag":"v1.2.2","modules":[{"name":"github.com/u/a","dir":"/p/.xlang/cache/github.com/u/a@v1.0.0"}],"flags":[],"arguments":["-M","std=/home/u/.xlang/std/v1.2.2","--import","std","-DfeatureDefaultAllocator=true","-M","github.com/u/a=/p/.xlang/cache/github.com/u/a@v1.0.0"],"missing":[],"problem":null}
+{"file":"/p/main.xl","project":"/p","edition":"2027-q1-merve","xlc":"/home/u/.xlang/xlc/v1.0.0/xlc","xlcTag":"v1.0.0","std":"/home/u/.xlang/std/v1.2.2","stdTag":"v1.2.2","modules":[{"name":"github.com/u/a","dir":"/p/.xlang/cache/github.com/u/a@v1.0.0","edition":""}],"flags":[],"arguments":["-M","std=/home/u/.xlang/std/v1.2.2","--import","std","-DfeatureDefaultAllocator=true","--edition","2027-q1-merve","-M","github.com/u/a=/p/.xlang/cache/github.com/u/a@v1.0.0"],"missing":[],"problem":null}
 ```
 
 ## Errors and exit status
