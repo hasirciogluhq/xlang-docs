@@ -75,6 +75,17 @@ Empty strings do not allocate, and there is no small-string optimization. Append
 
 The text-returning free functions build a new `String` from a view: `slice(s, first, n)`, `trim`, `trimStart`, `trimEnd`, `split(s, sep) -> Vec<String>` (keeps empty pieces; panics on an empty separator), `replace` (first occurrence), `replaceAll` and `repeat`. Functions that return text return an owned `String`; a `str` view does not keep its bytes alive, so the owner of the bytes must outlive it.
 
+## Searching and comparing texts
+
+`find`, `split` and `replaceAll` take time linear in the text for every input.
+
+| Module | Functions |
+|---|---|
+| `std/str/search` | `findFrom(s, needle, start) -> i64` (a byte offset or -1), `countOccurrences(s, needle)` (not overlapping) |
+| `std/str/ahocorasick` | `AhoCorasick(&words)`: `findAll(text) -> Vec<WordMatch>` (every occurrence of every word, `word`, `start`, `end`) and `matches(text)`, in one pass whatever the number of words |
+| `std/str/distance` | `levenshtein(&a, &b)`, `typoDistance(&a, &b)` (a swap of neighbours is one edit), `jaroWinkler(&a, &b)` (0 to 1), `closestWord(&word, &words, limit)` (the "did you mean" lookup); all count code points |
+| `std/str/diff` | `diffLines(a, b) -> Vec<DiffLine>` (a shortest edit script by lines), `unifiedDiff(oldName, newName, a, b, context) -> String` (the format `patch` and `git apply` read), `linesWithEnds(s)` |
+
 ## Printing and formatting
 
 `print` takes `str`, `*u8`, `i64`, `u64`, `f64`, `bool` or `*String`, and adds no newline. `println` adds one newline after its text; `printEndl` writes only a newline. The print family writes to its file descriptor without allocating. `fprint` and `fprintln` take the fd first.

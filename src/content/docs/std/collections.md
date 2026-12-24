@@ -2,7 +2,7 @@
 title: Collections
 ---
 
-The standard library has one collection: `Vec<T>`, a growable array in `std/collections`.
+`std/collections` holds the containers and the algorithms on them. The basic one is `Vec<T>`, a growable array.
 
 ```xlang
 from "std" import Vec, println
@@ -97,21 +97,30 @@ drop it.
 | `reverse()` | reverse in place |
 | `sort()` | stable ascending sort by the element's `fn <` |
 | `sortBy(cmp)` | stable sort by `fn(*T, *T) -> i32`, negative when the first is smaller |
-| `binarySearch(v)`, `binarySearchBy(cmp)` | the index of `v` in a sorted vector, or `None` |
-| `contains(v)`, `containsBy(pred)` | whether an element matches |
-| `indexOf(v)`, `indexOfBy(pred)` | the index of the first match, or `None` |
-| `dedup()`, `dedupBy(eq)` | drop each element equal to the one before it |
+| `sortUnstableBy(cmp)` | the same order in place, without a buffer; equal elements may trade places |
+| `asSlice()`, `asMutSlice()` | the elements as a `[]T` or `[]mut T`, for the slice functions below |
+| `binarySearch(&v)` | the index of `v` in a sorted vector, or `None` |
+| `contains(&v)` | whether an element equals `v` |
+| `indexOf(&v)` | the index of the first match, or `None` |
+| `dedup()` | drop each element equal to the one before it |
 | `retain(keep)` | keep the elements for which `keep(*T)` is true |
 
-A plain element type (`i32`, a struct with no drop) uses the short forms. A droppable element type
-(`String`, a `class`) uses the `…By` forms with a borrowed comparator, because `fn ==` and `fn <` take
-their operands **by value** and free them: `strs.sortBy(str/string.compareString)` orders a
-`Vec<String>` without moving any element out. The `…By` variants are also what a type with no operator
-of its own uses.
+The operators read both elements through pointers, so `String` and `class` elements work like plain ones and
+none is moved into a comparison. An element type without a `fn <` that `collections/vec` can see uses `sortBy`:
+`strs.sortBy(compareString)`.
 
-`std/collections/slice` has the same operations for a `[]T`/`[]mut T`: `reverseSlice`, `sortSlice`,
-`binarySearchSlice`, `containsSlice`, `indexOfSlice`, `indexOfBySlice`, `dedupSlice`. Pass the type
-argument explicitly (`sortSlice<i32>(a)`), because a generic parameter is not inferred from a slice.
+The same algorithms and more work on any `[]T`/`[]mut T`. Pass the type argument explicitly
+(`sortSlice<i32>(a[..], cmp)`), because a generic parameter is not inferred from a slice. No function here
+drops or clones an element, so all of them work for `String` and `class` elements too.
+
+| Module | Functions |
+|---|---|
+| `std/collections/slice` | `reverseSlice`, `swapSlice`, `sortSlice`, `binarySearchSlice`, `containsSlice`, `indexOfSlice`, `indexOfBySlice`, `hasAdjacentDuplicates`, `dedupSlice` (moves the duplicates to the end and returns the count of the rest) |
+| `std/collections/sort` | `sortUnstableSlice` (introsort), `partialSortSlice(s, k, cmp)` (the `k` smallest, sorted, at the front), `selectNthSlice(s, k, cmp)` (the element of rank `k` at index `k`), `isSortedSlice`, `radixSortU32`, `radixSortU64`, `mergeSorted(a, b, cmp)` (two sorted vectors into one) |
+| `std/collections/search` | `lowerBoundSlice`, `upperBoundSlice`, `equalRangeSlice`, `partitionPointSlice`, `minIndexSlice`, `maxIndexSlice`, `partitionSlice`, `stablePartitionSlice`, `rotateSlice`, `nextPermutationSlice` |
+
+`sortSlice` is the merge sort of `Vec.sortBy`: stable, `O(n log n)`, with one buffer of `n` elements.
+`sortUnstableSlice`, `partialSortSlice` and `selectNthSlice` allocate nothing and have no quadratic input.
 
 ## Iterators
 
@@ -137,7 +146,7 @@ if m.get(I32Key { v: 1 }).isSome() { /* ... */ }
 
 The default hasher is SipHash-1-3 with a random per-map seed (`std/collections/hash.siphash13`),
 which resists the collision attack that makes a fixed hash a denial-of-service risk. `std/checksum`
-keeps FNV, Adler-32 and CRC-32 for error detection; those are not for table keys.
+keeps FNV, XXH64, Adler-32 and the CRCs for error detection and fingerprints; those are not for table keys.
 
 Both types grow by doubling and probe linearly. `for kv in map` yields `(*K, *V)` and
 `for k in set` yields `*T`; the order is the slot order, so it is **not** stable between inserts.
@@ -158,6 +167,42 @@ must be deterministic.
 
 All three take a `fn(*T, *T) -> i32` comparator rather than relying on `fn <`, so a droppable key or
 element works.
+
+## Integers as elements: `BitSet`, `UnionFind`, `Graph`
+
+These three work on the integers from 0 up to a bound. What an integer stands for is the caller's: usually an
+index into a `Vec`.
+
+| Type | Holds | Methods |
+|---|---|---|
+| `BitSet(size)` | a set of integers below `size`, one bit each | `add`, `remove`, `contains`, `length`, `nextFrom`, `unite`, `intersect`, `subtract`, `equals`, `isSubsetOf`, `fill`, `clear`; `for x in set` is ascending |
+| `UnionFind(n)` | disjoint groups that can only be joined | `join`, `joined`, `find`, `sizeOfGroup`, `groups` |
+| `Graph(nodes)` | a directed graph with a `u64` weight per edge | below |
+
+```xlang
+from "std" import Option, Vec
+from "std/collections" import Graph
+
+// An edge goes from a module to one that needs it.
+local g: Graph = Graph(3)
+g.addEdge(2, 1, 0)
+g.addEdge(1, 0, 0)
+local order: Option<Vec<usize>> = g.topoSort()     // 2, 1, 0
+```
+
+| `Graph` method | Result |
+|---|---|
+| `addNode()`, `addEdge(source, to, weight)`, `connect(a, b, weight)` | build the graph; `connect` adds both directions |
+| `edgesOf(node)`, `edge(number)` | the edges that leave a node, and one edge by number |
+| `bfs(start)` | hops to each node, `-1` when unreachable |
+| `dfs(start)` | the reachable nodes in depth-first order |
+| `topoSort()` | every node before the nodes it leads to, or `None` when there is a cycle |
+| `findCycle()` | the nodes of one cycle, empty when there is none |
+| `stronglyConnected()` | the groups of nodes that reach each other |
+| `dijkstra(start)` | a `ShortestPaths` with `cost(node)` and `path(node)` |
+| `minSpanningForest()` | the edge numbers of a cheapest set that keeps everything connected |
+
+No walk recurses, so the depth of a graph is not limited by the stack.
 
 ## Owned pointers: `Box`, `Rc`, `Arc`
 
