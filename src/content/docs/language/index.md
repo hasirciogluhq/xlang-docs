@@ -440,6 +440,64 @@ define SYS_WRITE = 0x2000004
 - `define f(x: expr) { ... }` defines a hygienic macro; parameter kinds are `expr`, `type`, `ident`, `block` and `items`. A macro is invoked as `f!(...)`. There is no stringification.
 - `staticAssert(cond)` fails the build when `cond` is false.
 
+### Compile-time calls
+
+A function call in a `const` initializer, an array length or a global initializer runs at compile time, in the compiler's interpreter: `const N: i32 = square(4)`, `local a: [u8; f(2)]`. The interpreter lays values out as the target does, so `sizeOf`, field offsets and pointer arithmetic give the values the program would see. `String`, `Vec` and `Box` work, through the registered `alloc` and `free`. It refuses what compile-time code may not do (`E0782`): `syscall`, `asm`, a `declare fn`, a global that is not a `const`, a virtual or interface call, `try`. A panic, a bad memory access, more than 2,000,000 steps or a recursion deeper than 512 calls is `E0783`.
+
+### Attribute functions and `@derive`
+
+An attribute function writes code for the declaration it is placed on. It runs in the same interpreter, gets a description of the declaration as text and returns xlang source, which is added to the module that uses it and checked like written code:
+
+```xlang
+@attribute export fn getters(decl: str) -> str { ... }
+@attribute export fn named(decl: str, prefix: str, rest: []str) -> str { ... }
+
+@getters
+@named(Point, a, "b", key = c)
+struct Point {
+    @skip
+    x: i32
+}
+```
+
+- The function takes `decl: str`, then one integer, `bool` or `str` parameter per argument of the use, then optionally a last `[]str` parameter, and returns `str`. It has one overload. A `bool` argument is `true` or `false`; a `str` argument is a string or an identifier.
+- A last `[]str` parameter takes the remaining arguments, any number of them, each as text: an identifier or an integer as written, a string without its quotes, `key=value` for a keyed argument.
+- A use sits on a struct, class, enum or function. An attribute that names no attribute function is left to the compiler (`@repr`, `@entry`); on a field it is only passed in the description, which is how a derive is configured per field.
+- `@derive(a, b)` is the same as `@a @b`: each name must be an attribute function in scope, run with no arguments.
+- The generated source may import modules and implement interfaces. An attribute on a generated item is not expanded. `xlc --dump-expanded` prints the source each module's attributes generate.
+- A bad definition or use is `E0784`; a failed run is `E0782` or `E0783`.
+
+The description has one fact per line. The first line is the kind and the name (`struct P`, `class C`, `enum E`, `fn f`), then, in declaration order:
+
+| Line | Meaning |
+|------|---------|
+| `attr NAME ARGS` | an attribute of the declaration (right after the first line) or of the field above it; each argument after one space, a string as a quoted literal, `key=value` for a keyed one |
+| `generic T` | a type parameter |
+| `field x i32` | a field of a struct or class, the type as written |
+| `member Red` | a member of an enum |
+| `value i32` | a payload type of the member above |
+| `method get` | a method of a class |
+| `param x i32` | a parameter of a function (`param self` for `self`) |
+| `returns i32` | the return type of a function |
+
+`std/meta` parses the description (`parseDecl(decl)` gives a `Decl` with its fields, members, generics and attributes) and builds the result (`Source`). `std/derive` has three derives for a struct or class:
+
+```xlang
+from "std/derive" import equality, display, hashKey
+
+@derive(equality, display, hashKey)
+struct Point {
+    x: i32
+    @rename("Y") y: i32
+    @skip cache: u64
+}
+```
+
+- `equality`: `fn ==`, true when every field is equal (a `String` field compares its text).
+- `display`: `impl Display`, the text `Point { x: 1, Y: 2 }`. A field of another type calls its own `display`.
+- `hashKey`: `impl HashKey`, so the type can key a `HashMap`. A field of another type uses its own `hashKey` and `equalsKey`.
+- `@skip` leaves a field out of all three; `@rename("name")` changes the name `display` writes.
+
 ---
 
 ## Compiler builtins
@@ -532,7 +590,7 @@ xl std install|update|list|use
 xl self-update [--check] [--force]
 ```
 
-`xl` is documented in [The xl tool](/compiler/cli/). The flags of `build`, `check` and `run` are the compiler's: `-o`, `--emit exe|obj|ir|bc|header|static|shared`, `--check`, `-D`/`-U`, `--target <triple>`, `-O0..3`, `-g`, `--cpu`, `--mangle xl|none`, `--safety checked|unchecked`, `-M NAME=DIR`, `--import SPEC`, `--layout-scheme`, `--layout-history`, `--dump-layout [Type]`, `--layout-record`, `--dump-ast`, `--dump-hir`, `--dump-mir`, `--incremental`, `--cache-dir`, `--print-cfg`, `--context N`, `--context-errors N`, `--context-warnings N`, `--allow`/`--deny`/`--warn-all`/`--allow-all`, `--diag-format text|json`, `--diag-log FILE`, `--diag-log-level all|warn|error`, `--color auto|always|never` (`xlc --help`).
+`xl` is documented in [The xl tool](/compiler/cli/). The flags of `build`, `check` and `run` are the compiler's: `-o`, `--emit exe|obj|ir|bc|header|static|shared`, `--check`, `-D`/`-U`, `--target <triple>`, `-O0..3`, `-g`, `--cpu`, `--mangle xl|none`, `--safety checked|unchecked`, `-M NAME=DIR`, `--import SPEC`, `--layout-scheme`, `--layout-history`, `--dump-layout [Type]`, `--layout-record`, `--dump-ast`, `--dump-expanded`, `--dump-hir`, `--dump-mir`, `--incremental`, `--cache-dir`, `--print-cfg`, `--context N`, `--context-errors N`, `--context-warnings N`, `--allow`/`--deny`/`--warn-all`/`--allow-all`, `--diag-format text|json`, `--diag-log FILE`, `--diag-log-level all|warn|error`, `--color auto|always|never` (`xlc --help`).
 
 Diagnostics have codes: `E` for errors, `W` for warnings (for example `E0501`, `W0402`); `xlc --explain CODE` prints the long explanation, and warnings are controlled with `--allow`, `--deny` and `@allow`.
 
