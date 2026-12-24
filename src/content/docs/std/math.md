@@ -12,10 +12,18 @@ The mathematics modules are in `std/math`. There is no C runtime: every function
 | `gcd`, `lcm`                     | Euclid; `lcm` panics on overflow                                             |
 | `factorial`                      | up to 20; panics above                                                       |
 | `binomial`                       | exact; panics when the result does not fit                                   |
-| `mulMod`, `modPow`, `modInverse` | modulus below 2^63; `modInverse` returns 0 when no inverse exists            |
+| `isqrt`                          | square root rounded down, exact for every 64-bit value                       |
+| `mulMod`, `modPow`               | any nonzero 64-bit modulus                                                   |
+| `modInverse`                     | modulus below 2^63; returns 0 when no inverse exists                         |
 | `isPrime`, `nextPrime`           | Miller-Rabin with the 12 bases 2 to 37, deterministic for every 64-bit value |
 | `legendre`, `jacobi`             | Euler's criterion; Jacobi by reciprocity (Cohen, algorithm 1.4.10)           |
 | `crt`                            | Chinese remainder theorem for two coprime moduli, returns `CrtResult`        |
+
+`primes.xl` has `primesUpTo(n)` (a sieve, every prime up to and including `n`) and `factorize(n)` (the prime factors of any 64-bit value, ascending and with repetition, by Pollard's rho). Both return a `Vec<u64>`.
+
+## Bits (`bits.xl`)
+
+On a `u64`: `popCount`, `leadingZeros`, `trailingZeros` (both 64 for 0), `rotateLeft`, `rotateRight`, `swapBytes`, `reverseBits`, `isPowerOfTwo`, `nextPowerOfTwo` (panics above 2^63) and `log2Floor` (panics for 0).
 
 ## Big integers
 
