@@ -16,6 +16,7 @@ xl fmt [flags] [paths...]            format the .xl files under the paths in pla
 xl pkg <command>                     packages: add, install, update, remove, list, clean
 xl lc <command>                      the compiler: install, update, list, use, remove, clean
 xl std <command>                     the standard library: install, update, list, use, remove, clean
+xl sysroot <command>                 Microsoft's libraries for Windows builds: install, list, remove
 xl self-update [--check] [--force]   replace this xl with the newest release
 xl version                           print the version
 ```
@@ -71,6 +72,7 @@ xl run -- --port 8080             # main.xl, with arguments that look like flags
 
 - **The file.** The program root is the `.xl` file named on the command line. Without one, `main.xl` of the project root (the directory of the nearest `xlang.toml` above the current directory) is used, then `main.xl` of the current directory. A missing file is `E0711`.
 - **Flags** are the compiler's own (`xlc --help`: `-O2`, `-o out`, `--emit=obj`, `-D NAME=VALUE`, `--target`, `--safety`, `--crt`, `--link-arg=...`, ...) and pass through unchanged, in order. `--std=<dir>` is xl's: it replaces the stdlib for this call (see [the build environment](#the-build-environment)). `check` and `build` take flags before and after the file, and pass any other argument to the compiler as a prebuilt object or library to link (`xl build app.xl vendor/libz.a`); see [Linking](/compiler/linking/).
+- **Drivers.** With `--emit=driver` the stdlib is not imported into every module (no `--import std`), because its allocator and its output are user mode.
 - **`run`** builds the program into a private temporary directory (`$TMPDIR`, `%TEMP%` on Windows), runs it with the remaining arguments and removes the directory afterwards. Everything after the file, or after `--`, belongs to the program, so `xl run app.xl --help` passes `--help` to `app`. The program's exit status becomes xl's; a failed compile returns the compiler's status.
 - **No network.** Builds read `xlang.lock` and `.xlang/cache` only. A package that is not in the cache is `E0741` with the fix `run xl pkg install`.
 - `XL_VERBOSE=1` prints the full `xlc` command line before running it.
@@ -156,6 +158,29 @@ The test program `xlc --test` builds takes the arguments `--format=json`, `--fro
 {"event":"fail","index":1,"name":"addBroken","site":"src/index.xl:5","ns":1773,"message":"assertion failed"}
 {"event":"done","passed":2,"failed":2,"ns":31000}
 ```
+
+## Windows libraries: `sysroot`
+
+```bash
+xl sysroot install --accept-license                      # everything for x64
+xl sysroot install --accept-license --arch x64,arm64 --parts sdk,wdk
+xl sysroot list
+xl sysroot remove
+```
+
+A Windows program needs none of Microsoft's libraries. A build with the C runtime (`--crt=static`, `--crt=dynamic`) or a driver that names libraries of the driver kit does ([Linking](/compiler/linking/#windows-the-c-runtime-and-drivers)). `xl sysroot install` downloads them from Microsoft on any host:
+
+| Part | Content | Source |
+|------|---------|--------|
+| `crt` | the C runtime: `libcmt`, `msvcrt`, `vcruntime`, `oldnames` | the Visual Studio 2022 release channel, the newest compiler |
+| `sdk` | the universal C runtime and the import libraries of user mode | the NuGet package `Microsoft.Windows.SDK.CPP.<arch>`, a fixed version |
+| `wdk` | the libraries of kernel mode; not for x86 | the NuGet package `Microsoft.Windows.WDK.<arch>`, a fixed version |
+
+- **License.** The libraries are Microsoft's and under Microsoft's licenses. `xl sysroot help` prints the links; `--accept-license` says that you accept them, and nothing is downloaded without it.
+- **`--arch`** is a list of `x64`, `arm64` and `x86` (default `x64`), **`--parts`** a list of the parts above (default all).
+- **Checks.** The packages are compared with SHA-256 values that are part of `xl`; those of the C runtime with the values in Visual Studio's package list, which is itself trusted because of its HTTPS address. A mismatch is `E0792`. A failed install leaves the installed libraries as they were.
+- **Place.** `$XLANG_HOME/sysroot/windows`, in the layout of `xwin splat`. `$XLANG_MIRROR` replaces the downloads with the files of `<mirror>/sysroot/`.
+- **Use.** `xl check`, `build` and `run` add `--sysroot` when the target is Windows and the build has `--crt=static`, `--crt=dynamic` or `--emit=driver`, unless the command line names a `--sysroot`. On Windows, `LIB` of a developer prompt wins.
 
 ## The build environment
 

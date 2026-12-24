@@ -35,11 +35,49 @@ The compiler links with its own linker; nothing has to be on `PATH`:
 
 | Target OS | Output | Notes |
 |-----------|--------|-------|
-| Linux | ELF | static program with entry `_start`; a dynamic program with `--crt`; `.so` shared libraries |
+| Linux | ELF | static program with entry `_start`; a dynamic program with `--crt=dynamic`; `.so` shared libraries |
 | macOS | Mach-O | entry `_start`, dyld load commands, chained fixups and the ad-hoc code signature arm64 needs; `.dylib` shared libraries |
-| Windows | PE | entry `mainCRTStartup`, console subsystem, import tables written directly (no import libraries); `.dll` shared libraries |
+| Windows | PE | entry `mainCRTStartup`, console subsystem, import tables written directly (no import libraries); `.dll` shared libraries; `.sys` drivers |
 
 The same linker serves every target, so cross-compilation needs only `--target <triple>`. `--link-arg` passes `-LDIR`, `-lNAME`, `-Wl,-rpath,DIR`, `/libpath:DIR` and input files to it.
+
+---
+
+## Windows: the C runtime and drivers
+
+A Windows program needs none of Microsoft's libraries. Two kinds of build use them, on any host:
+
+- `--crt=static` or `--crt=dynamic` links Microsoft's C runtime (what `cl /MT` and `/MD` choose), for a program with C or C++ objects that need it. `--crt=none` is the default.
+- A driver may name libraries of the Windows Driver Kit (`--link-arg -lfltmgr`).
+
+`--sysroot DIR` says where they are: an `xwin splat` directory, or a copy of Visual Studio's `VC` and of `Windows Kits`. `xl sysroot install` downloads them and `xl build` then passes the option itself ([The xl tool](/compiler/cli/#windows-libraries-sysroot)). Without `--sysroot` the compiler reads the `LIB` variable, which a Visual Studio developer prompt sets.
+
+`--subsystem console|windows|native` sets the subsystem of a program (default `console`).
+
+### Drivers
+
+`--emit=driver` builds a kernel-mode driver (`.sys`) for `x86_64-pc-windows-msvc` or `aarch64-pc-windows-msvc`:
+
+```xlang
+@library("ntoskrnl.exe") declare fn DbgPrint(format: *u8) -> u32
+
+export(c) fn unload(driver: *void) { }
+
+@entry fn driverEntry(driver: *void, registryPath: *void) -> i32 {
+    *((driver as usize + 0x68) as **void) = unload as *void     // DRIVER_OBJECT.DriverUnload
+    DbgPrint("hello from the kernel\n\0".ptr)
+    return 0                                                    // STATUS_SUCCESS
+}
+```
+
+```bash
+xl build driver.xl --emit=driver --target x86_64-pc-windows-msvc -o driver.sys
+```
+
+- The entry takes nothing or two pointers, the `DRIVER_OBJECT` and the registry path, and returns an `NTSTATUS`. The `@init` functions run before it. The `@fini` functions run only when it returns an error, not when the driver is unloaded later.
+- The stdlib is not part of a driver: its allocator and its output are user mode. Memory comes from the kernel (`ExAllocatePool2`), declared with `@library("ntoskrnl.exe")` as above.
+- An import of a user-mode library such as `kernel32`, a `syscall`, a `--cpu` with AVX and a function with a stack frame over 12 KiB are errors.
+- The image is for Windows 10 and later, and its checksum is filled in. `--integrity-check` sets the flag that some kernel callbacks require. Windows loads only a signed driver; signing is a separate step, and a test machine needs `bcdedit /set testsigning on`.
 
 ---
 
@@ -60,7 +98,7 @@ declare fn helper(x: i32) -> i32
 - `@library("name")` works on all three OSes, and only for declarations that the program reaches (see "Reachability pruning" below):
   - Windows: the linker writes the import table for each named DLL (`<name>.dll`, lowercase) from the declared symbols, so no import library and no Windows SDK is needed.
   - macOS: a library that is not part of libSystem is searched in the `-L` directories, the SDK and `/usr/local/lib` (`libNAME.tbd`, `.dylib`, then `.a`); `@library("System")` binds to `libSystem`.
-  - Linux: a static program takes `libNAME.a` from the `-L` directories; a shared library or a `--crt` program takes `libNAME.so` first. A library found nowhere is an error.
+  - Linux: a static program takes `libNAME.a` from the `-L` directories; a shared library or a `--crt=dynamic` program takes `libNAME.so` first. A library found nowhere is an error.
 - OS libraries may be declared in any stdlib area (for example `std/thread` may create a thread through a library call); user code reaches them only through stdlib functions.
 
 ## Reachability pruning

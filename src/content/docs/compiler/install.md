@@ -80,6 +80,7 @@ Compilers and stdlibs are installed per user, never system-wide, several version
 $XLANG_HOME/xlc/<tag>/xlc          one directory per compiler release (xlc.exe on Windows)
 $XLANG_HOME/std/<tag>/index.xl     one directory per stdlib release
 $XLANG_HOME/toolchain.toml         xlc = "<tag>"  std = "<tag>": the active pair
+$XLANG_HOME/sysroot/windows/       Microsoft's libraries, only after `xl sysroot install`
 ```
 
 `$XLANG_HOME` defaults to `~/.xlang` (`%USERPROFILE%\.xlang` on Windows). No root rights are needed.
@@ -132,7 +133,7 @@ The script scans the well-known places, prints a numbered list, and asks which e
 | Entry | macOS and Linux | Windows |
 |-------|-----------------|---------|
 | `xl` | `$XL_INSTALL_DIR`, `~/.local/bin`, `~/bin`, `/usr/local/bin` and every `PATH` directory; also the older `xlang` and any `xlc` copied there | `%LOCALAPPDATA%\xlang` (with `xl.old.exe`), `$XL_INSTALL_DIR`, its user `PATH` entry, and `xl.exe`/`xlc.exe` elsewhere on `PATH` |
-| Toolchain | `$XLANG_HOME` (default `~/.xlang`) | `$XLANG_HOME` (default `%USERPROFILE%\.xlang`) |
+| Toolchain and Windows libraries | `$XLANG_HOME` (default `~/.xlang`) | `$XLANG_HOME` (default `%USERPROFILE%\.xlang`) |
 | Package manager | the Homebrew formula `xlang` and the tap `hasirciogluhq/tap` | |
 | Shell completion | `$XDG_DATA_HOME/xlang`, `xl.fish` and `xlang.fish` in fish's completion directory, the `# >>> xlang completion >>>` block in `~/.zshrc`, `~/.bashrc` and `~/.bash_profile` | |
 | Leftovers | `.xl.new.*` of an interrupted install | `%TEMP%\xl-install-*` |
