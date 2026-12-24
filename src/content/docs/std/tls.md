@@ -9,7 +9,7 @@ title: TLS
 | | TLS 1.3 | TLS 1.2 |
 |---|---|---|
 | Cipher suites, in preference order | `TLS_CHACHA20_POLY1305_SHA256`, `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` | `ECDHE_{ECDSA,RSA}_WITH_CHACHA20_POLY1305_SHA256` ([RFC 7905](https://www.rfc-editor.org/rfc/rfc7905)), `…_AES_128_GCM_SHA256`, `…_AES_256_GCM_SHA384` ([RFC 5289](https://www.rfc-editor.org/rfc/rfc5289)) |
-| Key exchange | x25519 (no HelloRetryRequest) | x25519, secp256r1, secp384r1 ([RFC 8422](https://www.rfc-editor.org/rfc/rfc8422)) |
+| Key exchange | client: x25519; server: x25519, secp256r1, secp384r1, with a HelloRetryRequest when the client sent no key share for one of them | x25519, secp256r1, secp384r1 ([RFC 8422](https://www.rfc-editor.org/rfc/rfc8422)) |
 | Signature schemes | `ecdsa_secp256r1_sha256`, `ecdsa_secp384r1_sha384`, `rsa_pss_rsae_sha256/384/512` | the same, plus `rsa_pkcs1_sha256/384/512` |
 | Extensions | `supported_versions`, `key_share`, `signature_algorithms`, `server_name` | `extended_master_secret` ([RFC 7627](https://www.rfc-editor.org/rfc/rfc7627)), `renegotiation_info` ([RFC 5746](https://www.rfc-editor.org/rfc/rfc5746)), `ec_point_formats`, `server_name` |
 
@@ -87,4 +87,4 @@ The key is PKCS#8, PKCS#1 RSA or SEC1 EC (RSA up to 4096 bits, P-256, P-384) and
 
 The key derivations and the record layer have no OS calls and are unit tests (`test/unit/tls.test.xl`: PRF, master secret and key block vectors, the TLS 1.3 schedule for both hashes, a seal and open round trip for every suite). The handshakes need sockets and are the e2e `tlsserver` / `tlsclient` pair, run once per key type and version.
 
-What is not implemented (HelloRetryRequest, P-256/P-384 key shares in TLS 1.3, resumption, 0-RTT, client certificates, ALPN, SNI-based virtual hosting) is listed in [Known limitations](/known-limitations/).
+What is not implemented (HelloRetryRequest and P-256/P-384 key shares in the TLS 1.3 client, X25519MLKEM768, resumption, 0-RTT, client certificates, ALPN, SNI-based virtual hosting) is listed in [Known limitations](/known-limitations/).
