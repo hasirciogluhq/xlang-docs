@@ -24,6 +24,10 @@ bun run build    # static site in dist/, fails on a broken internal link
 
 Pagefind (search) needs `npx` on the PATH, so Node must be installed for the full build.
 
+## Releases
+
+Releases are made by [release-please](https://github.com/googleapis/release-please) from [Conventional Commits](https://www.conventionalcommits.org/) on `main` (`feat: ...`, `fix: ...`). It keeps a release pull request open; merging it writes `CHANGELOG.md`, tags the merge commit and creates the GitHub release. `docs:` commits count too. The site itself is deployed on every push to `main`, not by a release.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).

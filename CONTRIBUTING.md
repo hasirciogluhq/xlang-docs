@@ -9,6 +9,7 @@ The documentation is licensed under the [Apache License 2.0](LICENSE). Unless yo
 - Internal links are root-relative without extension (`/std/strings/`); the build fails on a broken link.
 - Code comes from `examples/` with a fenced block ```` ```xlang file=examples/name.xl ```` and an empty body.
 - Docs follow the code: when behavior changes, the old form is removed completely.
+- Commits are [Conventional Commits](https://www.conventionalcommits.org/) (`docs: ...`); release-please builds the version and `CHANGELOG.md` from them.
 
 ## Workflow
 
