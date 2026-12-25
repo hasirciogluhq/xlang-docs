@@ -83,6 +83,7 @@ $XLANG_HOME/xlc/<tag>/xlc          one directory per compiler release (xlc.exe o
 $XLANG_HOME/std/<tag>/index.xl     one directory per stdlib release
 $XLANG_HOME/toolchain.toml         xlc = "<tag>"  std = "<tag>": the active pair
 $XLANG_HOME/sysroot/windows/       Microsoft's libraries, only after `xl sysroot install`
+$XLANG_HOME/bin/                   the programs of `xl install`, recorded in $XLANG_HOME/programs.lock
 ```
 
 `$XLANG_HOME` defaults to `~/.xlang` (`%USERPROFILE%\.xlang` on Windows). No root rights are needed.
@@ -135,13 +136,13 @@ The script scans the well-known places, prints a numbered list, and asks which e
 | Entry | macOS and Linux | Windows |
 |-------|-----------------|---------|
 | `xl` | `$XL_INSTALL_DIR`, `~/.local/bin`, `~/bin`, `/usr/local/bin` and every `PATH` directory; also the older `xlang` and any `xlc` copied there | `%LOCALAPPDATA%\xlang` (with `xl.old.exe`), `$XL_INSTALL_DIR`, its user `PATH` entry, and `xl.exe`/`xlc.exe` elsewhere on `PATH` |
-| Toolchain and Windows libraries | `$XLANG_HOME` (default `~/.xlang`) | `$XLANG_HOME` (default `%USERPROFILE%\.xlang`) |
+| Toolchain, Windows libraries and the programs of `xl install` | `$XLANG_HOME` (default `~/.xlang`) | `$XLANG_HOME` (default `%USERPROFILE%\.xlang`), and a user `PATH` entry for its `bin` |
 | Package manager | the Homebrew formula `xlang` and the tap `hasirciogluhq/tap` | |
 | Shell completion | `$XDG_DATA_HOME/xlang`, `xl.fish` and `xlang.fish` in fish's completion directory, the `# >>> xlang completion >>>` block in `~/.zshrc`, `~/.bashrc` and `~/.bash_profile` | |
 | Leftovers | `.xl.new.*` of an interrupted install | `%TEMP%\xl-install-*` |
 | Editors | the `xlang.xlang` extension of VS Code, VS Code Insiders, VSCodium and Cursor | the same |
 
-A binary counts only when its bytes carry the xlang marker (`hasirciogluhq` in `xl`, `_xl_initAll` in `xlc`), so another tool named `xl` (Xen's) is never listed. A file in a system directory such as `/usr/local/bin` is removed through `sudo`. A project's `.xlang/cache` belongs to the project and stays (`xl pkg clean` empties it).
+A binary counts only when its bytes carry the xlang marker (`hasirciogluhq` in `xl`, `_xl_initAll` in `xlc`), so another tool named `xl` (Xen's) is never listed. A file in a system directory such as `/usr/local/bin` is removed through `sudo`. A line you added to a shell's startup file for [completion](/compiler/cli/#shell-completion) stays; take it out by hand. A project's `.xlang/cache` belongs to the project and stays (`xl pkg clean` empties it).
 
 | Option (`uninstall.sh`) | Environment variable | Meaning |
 |-------------------------|----------------------|---------|
