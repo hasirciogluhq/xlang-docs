@@ -35,6 +35,8 @@ The numbers differ from x86-64 for the same call. Never copy a number between th
 | getsockname | 204 |
 | getpeername | 205 |
 | setsockopt | 208 |
+| getsockopt | 209 |
+| shutdown | 210 |
 | sendto | 206 |
 | recvfrom | 207 |
 | accept4 | 242 |
