@@ -8,7 +8,9 @@ title: HTTP
 |---|---|
 | `engine.xl` | `Engine`, `RouterGroup` and `Route`: routing, groups and dispatch |
 | `context.xl` | `Context`: the request and the response of one exchange |
-| `server.xl` | `routerServe` and `routerServeTls`: the connection loop |
+| `connection.xl` | `Connection`: requests in, answers out, on any `HttpStream` |
+| `request.xl` | request framing: the request line, the framing headers, chunked bodies |
+| `server.xl` | the pool of threads that serves sockets |
 | `middleware.xl` | `Logger`, `Recovery`, `Cors` |
 | `client.xl` | `Client`, `Request`, `Response`: sending, redirects, retries and body framing |
 | `transport.xl` | the `Transport` interface, `NetConn` (TCP or TLS) and `Wire`, the buffered reader |
@@ -46,10 +48,27 @@ fn hello(c: *Context) {
 | `Group(prefix)` | a `*RouterGroup` with that prefix, copying the middleware in effect |
 | `NoRoute(handler)`, `NoMethod(handler)` | replace the 404 and 405 handlers |
 | `Serve(c *Context)` | route one request (the handler the connection loop calls) |
-| `Run(port)`, `RunTLS(port, &credentials)` | serve until the process ends |
+| `Run(port)`, `RunTLS(port, &credentials)` | serve on every interface, IPv6 and IPv4, until the process ends |
+| `RunOn(host, port)` | serve on one address: an IPv4 or IPv6 literal |
+| `RunListener(fd, &credentials)` | serve a listening socket the program made; plain HTTP when the credentials are `nil` |
+| `ServeStream(stream)` | serve one `HttpStream` on the calling thread until it closes |
+| `workers` | the most handlers that run at once (256) |
+| `maxConnections` | the most open connections (10000, at most 65535); one more is closed at once |
 | `redirectTrailingSlash`, `redirectFixedPath`, `handleMethodNotAllowed` | fields that turn the matching rules below on and off |
 
 A `RouterGroup` has the same route methods and `Use`/`Group`, all relative to its prefix.
+
+### Many connections at once
+
+A running engine answers requests of different connections at the same time, on up to `workers` threads. **State that handlers share needs a `Mutex` or atomics**, and routes and middleware are registered before `Run`. With `workers = 1` the handlers run one after another. The requests of one connection are always answered in order.
+
+- On Linux and macOS a connection that waits for its client costs memory but no thread, so thousands of idle connections are fine. On Windows a connection keeps its thread while it is open, so at most `workers` connections are served at once and the others wait.
+- A connection with no request for 60 seconds is closed (5 seconds on Windows), and so is one whose request takes longer than 60 seconds to arrive. A client that does not read its response is dropped after 30 seconds.
+- The head of a request may have 16 KiB and its body 1 MiB, chunked or not; more is answered with 431 or 413.
+- Each worker has a stack of 2 MiB.
+- A panic in a handler ends the process unless the `Recovery` middleware is in use, which answers 500.
+
+A program with its own scheduler implements `HttpStream` (`read(&into)`, `write(&data)`, `remote()`) and passes it to `ServeStream`; nothing in that path creates a thread or touches a socket.
 
 ### Matching
 
@@ -79,10 +98,12 @@ fn auth(c: *Context) {
 
 | Group | Members |
 |---|---|
-| Request | `Method()`, `Path()`, `Body()`, `Param(name)`, `Query(name)`, `DefaultQuery(name, fallback)`, `PostForm(name)`, `GetHeader(name)`, `FormValue`, `FormFile`, `FormFileName`, `FormFileType` |
+| Request | `Method()`, `Path()`, `Body()`, `Param(name)`, `Query(name)`, `DefaultQuery(name, fallback)`, `PostForm(name)`, `GetHeader(name)`, `ClientIP()`, `FormValue`, `FormFile`, `FormFileName`, `FormFileType` |
 | Response | `Status(code)`, `String(code, text)`, `JSON(code, text)`, `HTML(code, text)`, `Data(code, contentType, bytes)`, `Redirect(code, location)`, `SetHeader(name, value)` |
 | Chunked | `StreamStart()`, `WriteChunk(bytes)`, `EndStream()` |
 | Chain | `Next()`, `Abort()`, `AbortWithStatus(code)`, `IsAborted()`, `Responded()` |
+
+The texts a `Context` returns are views that live as long as the exchange; a handler that keeps one longer copies it. `Context()` makes one without a connection, for tests: `Serve(&c)` routes it and `c.statusCode` tells the answer.
 
 The examples on the [Examples](/examples/) page are the routing examples of the Gin documentation, written with `std/http`, and are included straight from `docs/examples/`.
 

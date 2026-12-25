@@ -9,18 +9,23 @@ to a server built from `std/http`.
 | Rule | Source | Status |
 |---|---|---|
 | A request with `Transfer-Encoding` other than `chunked` is answered `501` | RFC 9112 section 6.1 | Fixed: `501 Not Implemented`, connection closed |
-| `Content-Length` is read only from a header line that starts with the name, not from a value that contains it | RFC 9112 section 6.3 (framing), section 5 (field lines) | Fixed: `headerAt` anchors the name to the start of a line |
+| `Content-Length` is read only from a header line that starts with the name, not from a value that contains it | RFC 9112 section 6.3 (framing), section 5 (field lines) | Passes (`readFraming` splits each line at its first colon) |
+| A blank before the colon, a folded line and a line without a name are refused | RFC 9112 sections 5.1 and 5.2 | Passes: `400 Bad Request` |
+| `Content-Length` is digits only | RFC 9112 section 6.3 | Passes: `400 Bad Request` for anything else |
+| With both `Transfer-Encoding` and `Content-Length`, the chunked framing counts and the connection closes | RFC 9112 section 6.1 | Passes |
 | An HTTP/1.1 request without a `Host` header is answered `400` | RFC 9112 section 3.2 | Fixed: `400 Bad Request` |
 | Every response carries a `Date` header in IMF-fixdate form | RFC 9110 section 6.6.1 and section 5.6.7 | Fixed: `httpDate` on every response |
 | HEAD gets the headers and the `Content-Length` of the GET response, without a body | RFC 9110 section 9.3.2 | Passes (`isHead`) |
-| Header names compare case-insensitively | RFC 9110 section 5.1 | Passes (`lower` in `headerAt`) |
-| Request line: method, target, and `HTTP/1.1` or `HTTP/1.0` | RFC 9112 section 3 | Passes for the two versions; other versions are not refused |
-| Several `Content-Length` headers with different values are refused | RFC 9112 section 6.3 | Fixed: `400 Bad Request` (`contentLengthConflict`) |
+| Header names compare case-insensitively | RFC 9110 section 5.1 | Passes (`equalIgnoreCase` in `readFraming`) |
+| Request line: method, target, and `HTTP/1.1` or `HTTP/1.0` | RFC 9112 section 3 | Passes: any other version gets `505 HTTP Version Not Supported` |
+| Several `Content-Length` headers with different values are refused | RFC 9112 section 6.3 | Passes: `400 Bad Request` (`readFraming`) |
 | `Expect: 100-continue` gets an interim `100` before the body is read | RFC 9110 section 10.1.1 | Fixed: `HTTP/1.1 100 Continue` is sent when the body is still missing |
-| Persistent connections (keep-alive) | RFC 9112 section 9.3 | Passes (`keepAliveWanted`, `Context.keepAlive`): the response says `Connection: keep-alive` or `Connection: close` to match |
+| Persistent connections (keep-alive) | RFC 9112 section 9.3 | Passes (`Framing.keepAlive`, `Context.keepAlive`): the response says `Connection: keep-alive` or `Connection: close` to match |
 | Chunked request bodies are decoded (chunk extensions are skipped, trailers are read and dropped) | RFC 9112 section 7.1 | Fixed: decoded in place before routing; a malformed body gets `400` |
 | The request target is percent-decoded before routing | RFC 3986 section 2.4 | Fixed: `%XX` becomes the byte XX, before routing |
-| Target-form validation (origin form, `*`, absolute URI) | RFC 9112 section 3.2 | Fixed: any other form gets `400` (`targetValid`) |
+| Target-form validation (origin form, `*`, absolute URI) | RFC 9112 section 3.2 | Passes: any other form, and a target with a blank in it, gets `400` (`targetValid`) |
+
+The unit suite `test/unit/httpserver.test.xl` of `xl-std` checks these rules, with every request also split at every byte.
 
 ## How the fixes were checked
 
