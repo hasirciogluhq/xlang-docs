@@ -69,7 +69,7 @@ xl new hello --ci     # with GitHub workflows that test and release it
 xl init --ci          # in an existing project: adds only those workflows
 ```
 
-- **The kind.** `main` (an executable, the default) writes `src/main.xl`; `lib` (a package others import) writes `src/lib.xl` and an `index.xl` that re-exports it. Both write an `xlang.toml` with `[package] root = "src"` and the newest language `edition`, and a `.gitignore` that ignores `.xlang/`. Without a kind and with a terminal, `xl` asks `main or lib?`; without a terminal (a script, CI) the kind is `main`.
+- **The kind.** `main` (an executable, the default) writes `src/main.xl`; `lib` (a package others import) writes `src/lib.xl` and an `index.xl` that re-exports it. Both start with an inline `@test` function, so `xl test` works at once, and both write an `xlang.toml` with `[package] root = "src"` and the newest language `edition`, and a `.gitignore` that ignores `.xlang/`. Without a kind and with a terminal, `xl` asks `main or lib?`; without a terminal (a script, CI) the kind is `main`.
 - **Nothing is overwritten.** A directory that already has an `xlang.toml`, or a `src/main.xl`, `src/lib.xl` or `src/index.xl`, is refused (`E0740`), and nothing is written. `new` also refuses an existing directory that is not empty; `init` works in place by definition.
 - **`xl run` finds the program.** Without a file, `xl run`, `xl build` and `xl check` use `main.xl` of the project root, then `main.xl` of its `[package] root` — the scaffolded `src/main.xl` — then `main.xl` of the current directory.
 - **`--ci`** also writes the GitHub Actions workflows and the release-please files of [CI and releases](/compiler/ci/). In a directory that already has an `xlang.toml`, `xl init --ci` writes only those files, for a program when the project has a `main.xl` and for a library otherwise. A file that is already there is refused (`E0740`) and nothing is written.
@@ -249,7 +249,7 @@ The compiler, the stdlib, the package roots and the extra flags of a file come f
 | Layer | Sets | Source |
 |-------|------|--------|
 | 1. The active toolchain | compiler, stdlib | `$XLANG_HOME/toolchain.toml` (`xlc = "<tag>"`, `std = "<tag>"`), written by `xl lc` and `xl std` |
-| 2. `xlang.toml` | package roots, language editions | each `xlang.lock` entry maps to `.xlang/cache/<repository>@<tag>`, each `path` dependency to its directory; `[package] edition` of the project and of each package |
+| 2. `xlang.toml` | package roots, language editions | each `xlang.lock` entry maps to `.xlang/cache/<repository>@<tag>`, each `path` dependency to its directory, and the project's own `[package] name`, when it is a repository path, to the project; `[package] edition` of the project and of each package |
 | 3. `xlang.local.toml` | compiler, stdlib, package roots, flags | `[toolchain] xlc/std`, `[modules]`, `[build] flags` ([Packages](/compiler/packages/#xlanglocaltoml)) |
 | 4. Environment | compiler, stdlib | `$XLC` (a compiler binary), `$XLANG_STD` (a stdlib directory) |
 | 5. Command line | stdlib | `--std=<dir>` |
