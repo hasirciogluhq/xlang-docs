@@ -39,7 +39,7 @@ The compiler links with its own linker; nothing has to be on `PATH`:
 | macOS | Mach-O | entry `_start`, dyld load commands, chained fixups and the ad-hoc code signature arm64 needs; `.dylib` shared libraries |
 | Windows | PE | entry `mainCRTStartup`, console subsystem, import tables written directly (no import libraries); `.dll` shared libraries; `.sys` drivers |
 
-The same linker serves every target, so cross-compilation needs only `--target <triple>`. `--link-arg` passes `-LDIR`, `-lNAME`, `-Wl,-rpath,DIR`, `/libpath:DIR` and input files to it.
+The same linker serves every target, so cross-compilation needs only `--target <triple>`. arm64 code runs on every ARMv8.0 CPU (a Raspberry Pi 3 or 4 included); Apple targets, and a `--cpu` that has them (`armv8.1-a`, `neoverse-n1`), use the atomic instructions of ARMv8.1. `--link-arg` passes `-LDIR`, `-lNAME`, `-Wl,-rpath,DIR`, `/libpath:DIR` and input files to it.
 
 ---
 
