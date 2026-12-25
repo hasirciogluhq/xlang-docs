@@ -31,11 +31,12 @@ fn add(a: i32, b: i32) -> i32 { return a + b }
 ## Language unit tests (`*.test.xl`)
 
 ```
-xl-std/test/unit/run.sh [xlc] [name-regex]   # build and run every suite (or the matching ones) on the host
-xl run xl-std/test/unit/for.test.xl          # one file, with the installed toolchain
+cd xl-std
+xl test --std=src test/unit                  # build and run every suite on the host
+xl test --std=src test/unit/for.test.xl      # one suite
 ```
 
-`xl-std/test/unit/` holds suites written in xlang itself, using `std/testing`. A file is a test when it is named `*.test.xl` and has an `@entry fn main() -> i32` that ends in `suiteRun(&s)`; a non-zero exit status fails the file. `run.sh` takes the compiler (default `$XLC`, else `xlc` on `PATH`) and an optional extended regular expression matched against the file name without `.test.xl`.
+`xl-std/test/unit/` holds suites written in xlang itself, using `std/testing`. A file is a test when it is named `*.test.xl` and has an `@entry fn main() -> i32` that ends in `suiteRun(&s)`; a non-zero exit status fails the file. `--std=src` makes the checkout itself the standard library in place of the installed one.
 
 ```xlang
 from "std/testing" import Suite, T, suiteInit, test, suiteRun, expectEq
