@@ -34,7 +34,13 @@ xl fmt --stdin            # format standard input to standard output
 xl fmt --indent 2         # the indent width, 1..16
 ```
 
-A format writes every line at its brace depth, collapses runs of inner whitespace to one space and blank lines to one, and keeps `//` comments on their lines with their text verbatim. Operator spacing is the author's and long lines are not reflowed; a format never adds, drops or reorders a token, so it is safe on code that does not compile yet, and formatting twice is formatting once.
+A format writes every statement at the depth of its block and collapses runs of inner whitespace to one space and blank lines to one:
+
+- A line that goes on with a statement (inside a bracket, after or before an operator, a contract clause) moves with that statement, so aligned arguments stay aligned.
+- `//` comments stay on their lines with their text verbatim. Comments behind code that share a column keep sharing one.
+- A directive (`#if`) in the first column stays there.
+
+Operator spacing is the author's and long lines are not reflowed; a format never adds, drops or reorders a token, so it is safe on code that does not compile yet, and formatting twice is formatting once.
 
 The indent comes from the `[fmt]` table of the project's `xlang.toml`:
 
