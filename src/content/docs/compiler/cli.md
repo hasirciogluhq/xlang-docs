@@ -2,7 +2,7 @@
 title: The xl tool
 ---
 
-`xl` is the one command a user runs. It scaffolds a new project (`xl new`, `xl init`), installs the compiler (`xl lc`) and the standard library (`xl std`), manages packages (`xl pkg`), builds and runs programs through the compiler `xlc` (`xl check`, `xl build`, `xl run`), runs test files (`xl test`), reports what a build would use (`xl env`) and updates itself (`xl self-update`). `xl` is written in xlang; its sources are `src/` of the xlang repository.
+`xl` is the one command a user runs. It scaffolds a new project (`xl new`, `xl init`), installs the compiler (`xl lc`) and the standard library (`xl std`), manages packages (`xl pkg`), builds and runs programs through the compiler `xlc` (`xl check`, `xl build`, `xl run`), runs test files (`xl test`), repeats any of these when a source changes (`xl watch`), runs the project's own commands (`xl task`), installs programs from git (`xl install`), reports what a build would use (`xl env`) and updates itself (`xl self-update`). `xl` is written in xlang; its sources are `src/` of the xlang repository.
 
 ```
 xl new <name> [main|lib] [--ci]      a new project in <name>/ (`xl new lib`: a library in lib/)
@@ -11,17 +11,22 @@ xl run [flags] [file.xl] [args...]   build and run a program; arguments after th
 xl build [flags] [file.xl]           build an executable (or what --emit asks for)
 xl check [flags] [file.xl]           type-check without writing anything
 xl test [flags] [patterns...]        run the inline @test functions and the *.test.xl files
+xl watch [run|build|check|test] ...  run the command again whenever a source changes
+xl task [name] [args...]             run a command of the [scripts] table of xlang.toml, or list them
 xl env [--json] [file.xl]            the compiler, stdlib and module roots a build of the file uses
 xl fmt [flags] [paths...]            format the .xl files under the paths in place
-xl pkg <command>                     packages: add, install, update, remove, list, clean
+xl pkg <command>                     packages: add, install, update, remove, list, tree, outdated, clean
+xl install [flags] <repo[@ref]>...   build a program from git and install it for the user; --list shows them
+xl uninstall <name>...               remove installed programs
 xl lc <command>                      the compiler: install, update, list, use, remove, clean
 xl std <command>                     the standard library: install, update, list, use, remove, clean
 xl sysroot <command>                 Microsoft's libraries for Windows builds: install, list, remove
+xl completion <shell>                the completion script of bash, zsh, fish or powershell
 xl self-update [--check] [--force]   replace this xl with the newest release
 xl version                           print the version
 ```
 
-`xl <command> --help` describes a command. Installing `xl` and the toolchain: [Install](/compiler/install/). Packages and `xlang.local.toml`: [Packages](/compiler/packages/).
+`xl <command> --help` describes a command. Installing `xl` and the toolchain: [Install](/compiler/install/). Packages, `xlang.local.toml` and `xl install`: [Packages](/compiler/packages/).
 
 ## Formatting: `fmt`
 
@@ -95,6 +100,39 @@ xlc <file> <objects and libraries> -M std=<stdlib> --import std -DfeatureDefault
 
 An `--edition` is passed only where an `xlang.toml` names one ([Packages](/compiler/packages/#xlangtoml)).
 
+## Repeating: `xl watch`
+
+```bash
+xl watch                         # xl run, started again whenever a source changes
+xl watch run -O2 app.xl --port 8080
+xl watch check                   # type-check after every change
+xl watch build app.xl -o app
+xl watch test net/ -q            # the tests again
+```
+
+`xl watch` takes the arguments of `run` (the default), `build`, `check` or `test`, runs the command, and runs it again after every change. Ctrl+C ends it.
+
+- **`run`** builds the program and starts it. On a change the program is asked to end (`SIGTERM`; on Windows it is ended at once) and killed when it still runs two seconds later; then the new build is made and started. A program that ends by itself is reported, and the watch goes on.
+- **A failed build** prints the compiler's diagnostics and the watch waits for the next change.
+- **What is watched**: the `.xl` files, `xlang.toml`, `xlang.lock` and `xlang.local.toml` of the project (outside a project, of the directory of the file; for `test`, of the current directory), and those of the packages used in place: `path` dependencies and the `[modules]` of `xlang.local.toml`. Directories named `build` or `node_modules`, or starting with `.`, are left out.
+- **What counts as a change** is new content, a new file or a missing one; saving a file without changing it does not. The files are looked at five times a second instead of through the system's notifications, so it also works on network drives and container mounts.
+- The messages of `xl watch` go to stderr, so the program's stdout stays its own.
+
+## Tasks: `xl task`
+
+```toml
+[scripts]
+serve = "xl run src/main.xl --port 8080"
+release = 'xl test && xl build -O2 -o "dist/app"'
+```
+
+```bash
+xl task                    # the scripts and their command lines
+xl task serve --verbose    # runs: xl run src/main.xl --port 8080 --verbose
+```
+
+A script is one command line of the system's shell (`/bin/sh` on Linux and macOS, `cmd.exe` on Windows). It runs in the project root, the directory of the nearest `xlang.toml`. Arguments after the name are quoted and added to its end, and its exit status becomes xl's. A name that is not in the table is `E0740` and suggests the closest one.
+
 ## Testing: `xl test`
 
 ```bash
@@ -167,6 +205,19 @@ The test program `xlc --test` builds takes the arguments `--format=json`, `--fro
 {"event":"fail","index":1,"name":"addBroken","site":"src/index.xl:5","ns":1773,"message":"assertion failed"}
 {"event":"done","passed":2,"failed":2,"ns":31000}
 ```
+
+## Shell completion
+
+`xl completion <shell>` prints the script that completes commands, flags, the scripts and packages of the project, installed releases and programs, and `.xl` files:
+
+| Shell | Set up once |
+|-------|-------------|
+| bash | `echo 'source <(xl completion bash)' >> ~/.bashrc` |
+| zsh | `echo 'source <(xl completion zsh)' >> ~/.zshrc`, after the line that runs `compinit` |
+| fish | `xl completion fish > ~/.config/fish/completions/xl.fish` |
+| PowerShell | `Add-Content $PROFILE 'xl completion powershell \| Out-String \| Invoke-Expression'` |
+
+The script asks the installed `xl` for the candidates on every Tab, so it needs no update when `xl` gets one. `xl` changes no startup file itself; take the line out again when you uninstall `xl`.
 
 ## Windows libraries: `sysroot`
 
@@ -246,4 +297,4 @@ xl's own errors print as `error[CODE]: message` and a `fix:` line, and exit with
 | `E0790` | no compiler or stdlib installed, or the named one does not exist; also a compiler that cannot be started |
 | `E0791` | a release could not be found or downloaded (network, unknown tag, `$XLANG_MIRROR` without it) |
 | `E0792` | a downloaded asset is not listed in, or does not match, the release's `checksums.txt`, or is not an archive |
-| `E0793` | an install or update could not be completed: a broken release, a binary that does not start or reports another version, a directory that is not writable, an xl managed by Homebrew |
+| `E0793` | an install or update could not be completed: a program of `xl install` that does not build, a broken release, a binary that does not start or reports another version, a directory that is not writable, an xl managed by Homebrew |

@@ -30,6 +30,9 @@ name = "github.com/me/mylib"         # optional: the name the package's own test
 root = "src"                         # optional: imports of this package resolve under src/
 edition = "2027-q1-merve"            # optional: the language edition of this package's modules
 
+[scripts]
+serve = "xl run src/main.xl"         # optional: the commands of `xl task`
+
 [dependencies]
 "github.com/user/repo" = "v1.2.0"    # exact release tag
 "github.com/user/other" = "latest"   # newest stable release, pinned by xlang.lock
@@ -42,8 +45,8 @@ edition = "2027-q1-merve"            # optional: the language edition of this pa
 
 Rules:
 
-- Only `[dependencies]`, and `name`, `root` and `edition` in `[package]`, are read; every other table and key is kept as written.
 - `[package] name` may be the package's repository path. Files of the project then import the package the way its users do: with `name = "github.com/me/mylib"`, `test/a.test.xl` writes `from "github.com/me/mylib" import f`, and `xl test` and `xl run examples/demo.xl` read the sources of the project. Any other name (`"myapp"`) is informational.
+- Only `[dependencies]`, `name`, `root` and `edition` in `[package]`, `[scripts]` ([`xl task`](/compiler/cli/#tasks-xl-task)) and `[fmt]` ([`xl fmt`](/compiler/cli/#formatting-fmt)) are read; every other table and key is kept as written.
 - A dependency key is a **repository path**: `host.tld/segment/...`. The first segment contains a dot; no segment is empty, `.` or `..`, or contains a space or `\`; `std` is not a dependency name. Keys are quoted (they contain `.` and `/`). A key listed twice is `E0740`.
 - A value is a version string, or an inline table with one reference (`version`, `tag`, `branch` or `rev`), `source`, or `path` alone. Two references, or `path` with anything else, is `E0740`. Without a reference the entry is `version = "latest"`. Any other key is `E0740`, so typos do not pass silently.
 - The references:
@@ -60,7 +63,7 @@ Rules:
 - `latest` and `branch` are allowed in a **project** manifest only. A package that others depend on must pin a release tag, a `tag` or a `rev` for its own dependencies (`E0742`). The lock keeps `latest` and `branch` reproducible.
 - `[package] root` is the directory, relative to the manifest, where the package's imports resolve: with `root = "src"`, `import "github.com/user/repo"` reads `src/index.xl` and `import "github.com/user/repo/sub"` reads `src/sub.xl`. It is set by the package itself, so its users never write `/src` in an import. It must stay inside the package: an absolute path, a `\`, a `:` or a `..` segment is `E0740`. `"."` and no `root` mean the manifest's directory. It applies wherever the package is used: from the cache, as a `path` dependency, and as a `[modules]` checkout in `xlang.local.toml`. The package's own `xlang.toml` stays at the repository root, next to `root`.
 - `[package] edition` is the language edition the package's modules are written in, by its name (`2027-q1-merve`; `xlc --help` names the newest). The project's edition reaches the compiler as `--edition <edition>`, a package's own as `--edition <repository>=<edition>`, so a package keeps its edition whatever the project uses. A package that names none, and the stdlib, are compiled in the project's edition; a project that names none gets the compiler's newest. An empty value is `E0740`; the compiler refuses an edition it does not know.
-- The file is a TOML subset, one entry per line: bare and basic-quoted keys, basic strings, one-line inline tables and `#` comments. LF and CRLF line ends are both accepted.
+- The file is a TOML subset, one entry per line: bare and basic-quoted keys, basic (`"..."`) and literal (`'...'`) strings, one-line inline tables and `#` comments. LF and CRLF line ends are both accepted.
 
 ## xlang.lock
 
@@ -112,6 +115,8 @@ All commands act on the `xlang.toml` found from the current directory. `add` and
 | `xl pkg update [repo...]` | Move all (or the named) git dependencies: exact `version` tags are rewritten in `xlang.toml` to the newest stable release, `latest` and `branch` entries ignore the lock, `tag` and `rev` entries stay. Then install. |
 | `xl pkg remove <repo>...` | Delete the entries from `xlang.toml` and refresh the lock. Cached sources stay until `clean`. |
 | `xl pkg list` | Each locked package with its tag and commit, `[indirect]` for packages only another package needs, `[missing]` when the cache lacks it, and every `path` dependency. Exit status 1 (`E0741`) when something is missing. |
+| `xl pkg tree` | Which package needs which, as a tree. A package that is used in another version than one of its users asks for is marked `(asks for v1.0.0)`, one whose own packages are already printed `(*)`. Reads the lock and the cache only; exit status 1 (`E0741`) when something is not installed. |
+| `xl pkg outdated` | The dependencies with a newer stable release or a moved branch head: what is locked and what is newest. Asks the repositories and changes nothing; `xl pkg update` moves them. |
 | `xl pkg clean` | Delete `.xlang/cache`. |
 
 `install`, `update` and `remove` write `xlang.toml` and `xlang.lock` only after everything resolved; a failure leaves both untouched. Edits replace or insert single lines, so comments, blank lines, order and other tables survive byte for byte.
@@ -119,6 +124,24 @@ All commands act on the `xlang.toml` found from the current directory. `add` and
 **Builds never use the network.** `xl check`, `xl build` and `xl run` read the lock and the cache only. A missing package is `E0741` with the fix `run xl pkg install`. This keeps builds fast, offline and deterministic.
 
 `git` must be on `PATH`. It is run without a shell, never prompts for a password (`GIT_TERMINAL_PROMPT=0`), and uses your normal git configuration, so private repositories work with an SSH key or a credential helper. A download is a shallow clone of the tag; the cache keeps the source tree without `.git`, plus a `.xlang-commit` file with the commit.
+
+## Installing programs
+
+`xl install` builds a program from its repository and installs it for the user, outside any project:
+
+```bash
+xl install github.com/user/tool           # the newest stable release; the same command updates it
+xl install github.com/user/tool@v1.2.0    # a release tag, or a full commit hash
+xl install --list                         # name, version, commit and repository of each program
+xl uninstall tool                         # by its name or its repository
+```
+
+- **What can be installed**: a repository with an `xlang.toml` at its root and a `main.xl` there or in its `[package] root`. A repository without a `main.xl` is a library (`E0711`).
+- **The build** uses the active compiler and stdlib with `-O2`, and exactly the packages the program's own `xlang.lock` names. An `xlang.local.toml` in the repository is ignored. A program that does not build is `E0793`, and the installed version stays in place.
+- **The place** is `$XLANG_HOME/bin/<name>` (`~/.xlang/bin`; `.exe` on Windows), where the name is the last part of the repository path. `xl` does not change `PATH`; it says when the directory is not on it. `$XLANG_HOME/programs.lock` records what is installed.
+- **One name, one program**: a second repository with the same last part is `E0740` until the first is uninstalled.
+- `--source <url|dir>` clones from there instead of `https://<repo>.git`. `--force` builds a version again that is already installed, for example after a compiler update.
+- On Windows a running program cannot be replaced: end it first.
 
 ## Resolution
 
