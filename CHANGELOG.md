@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.1.2](https://github.com/hasirciogluhq/xlang-docs/compare/v0.1.1...v0.1.2) (2026-12-25)
+
+
+### Documentation
+
+* a package's own name, inline tests in new projects, xl 1.0.0-rc.13 ([#24](https://github.com/hasirciogluhq/xlang-docs/issues/24)) ([2c86d59](https://github.com/hasirciogluhq/xlang-docs/commit/2c86d5906baa333b71608e62475f9c5839349ceb))
+* a page for the message packages xl-ulak and xl-proto ([5ce2716](https://github.com/hasirciogluhq/xlang-docs/commit/5ce271621e3725401b48e37499c7b971fd7c1377))
+* C function types, operand types, line continuation and the checks of rc.20 ([36b657e](https://github.com/hasirciogluhq/xlang-docs/commit/36b657e19d3f675b8f519bad7c47812d4bb5ac0d))
+* C function types, operand types, line continuation and the checks of rc.20 ([ccc253d](https://github.com/hasirciogluhq/xlang-docs/commit/ccc253dd1b2248009a3bd4df9d51f6f65e3d7f63))
+* **ci:** the reusable workflows and xl new --ci ([07eb952](https://github.com/hasirciogluhq/xlang-docs/commit/07eb9520559c9fde8f0095ba083f171d2236a9dd))
+* **compiler:** macOS archives are back, and the bash completion line for macOS ([#29](https://github.com/hasirciogluhq/xlang-docs/issues/29)) ([fd67855](https://github.com/hasirciogluhq/xlang-docs/commit/fd67855c9ba668cfb93b3c316eaa976eefdfcd60))
+* **install:** xl v1.0.0-rc.12 ([#21](https://github.com/hasirciogluhq/xlang-docs/issues/21)) ([64b74ce](https://github.com/hasirciogluhq/xlang-docs/commit/64b74ce5ccbe2e36734ad9fba1c20f1cf6e40890))
+* **language:** jumps out of a try, locals without a value, panicking operands ([ed5a33a](https://github.com/hasirciogluhq/xlang-docs/commit/ed5a33ae9581462cfa355636d233a95b979f56bc))
+* **language:** name constants and interfaces through a namespace import ([922ae48](https://github.com/hasirciogluhq/xlang-docs/commit/922ae482f72bc0a7623c1be05c6d892deb29e625))
+* **language:** namespace names, try, locals and operands of xlc rc.20 ([4dcf0eb](https://github.com/hasirciogluhq/xlang-docs/commit/4dcf0ebfe9d14b5d54af45c7916c8dda52b31ec2))
+* **runtime:** describe `setPanicHook` and `forgetTries` ([#26](https://github.com/hasirciogluhq/xlang-docs/issues/26)) ([b3902b3](https://github.com/hasirciogluhq/xlang-docs/commit/b3902b35aa4682340bdc5be611e896dd57e877ad))
+* **runtime:** the panic hook and forgetTries on 64-bit Windows ([15e1214](https://github.com/hasirciogluhq/xlang-docs/commit/15e121408e9618c7b492dc3058dcba0793b489c7))
+* **runtime:** the personality role, and C++ exceptions on Windows ([4b1ed9f](https://github.com/hasirciogluhq/xlang-docs/commit/4b1ed9f3ee8b3d949d8bba9c0bc7ed392aa6c441))
+* **runtime:** the personality role, and C++ exceptions on Windows ([a94b6a7](https://github.com/hasirciogluhq/xlang-docs/commit/a94b6a79f4b62774316929361e9bba68120bbbb1))
+* **std:** ML-KEM, and TLS as a copy of xl-xls ([9eb18a1](https://github.com/hasirciogluhq/xlang-docs/commit/9eb18a17128c5097d8c3fb75a826911bb4097175))
+* **std:** sleepMs ([baa7509](https://github.com/hasirciogluhq/xlang-docs/commit/baa75098d57c77413e6e865ec872bf3ddc9a822f))
+* **std:** the stdlib without an OS ([5f29522](https://github.com/hasirciogluhq/xlang-docs/commit/5f295228c36ce4eeaf6fbd5361f6c064e473007b))
+* **std:** the TLS 1.3 client answers a HelloRetryRequest ([f6a461d](https://github.com/hasirciogluhq/xlang-docs/commit/f6a461d10bde73b9f42ebf7cd0a20d150cbb62c5))
+* **tls:** TLS over another stream ([8e1c35c](https://github.com/hasirciogluhq/xlang-docs/commit/8e1c35c2d7ca0d087f03250e99e9a1cf98e77413))
+* what xl fmt keeps ([190c8a8](https://github.com/hasirciogluhq/xlang-docs/commit/190c8a8bfc2bb94d6e815fadb3cb88de7f4eeccd))
+* xl watch, task, install, completion, pkg tree and pkg outdated ([dc1492d](https://github.com/hasirciogluhq/xlang-docs/commit/dc1492d41350970ce5aa9a47efccdfd0bbe5cd54))
+
 ## [0.1.1](https://github.com/hasirciogluhq/xlang-docs/compare/v0.1.0...v0.1.1) (2026-12-25)
 
 
