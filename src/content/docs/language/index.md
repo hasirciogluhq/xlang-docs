@@ -286,7 +286,7 @@ try {
 - Leaving the body normally, or with `return`, `break` or `continue`, skips the `catch`. A jump out of the body has left the `try` before the drops and `defer` statements around it run, so a panic in one of those goes to the next enclosing `try`. A panic inside the `catch` goes to the next enclosing `try`; `panic(e)` rethrows.
 - `e` points into a buffer owned by the `try` (255 bytes plus NUL); copy it to keep it past the `catch`.
 - A panic with no enclosing `try` is fatal and runs nothing. There are no typed errors.
-- The compiler gives functions that own cleanups a landing pad and keeps their locals in memory (they are not inlined); the walker is stdlib (`std/runtime/unwind`) behind the `unwind` role. Without the role `try` is `E0501`. See [Known limitations](/known-limitations/) for the limits (foreign frames, Windows).
+- The compiler gives functions that own cleanups a landing pad and keeps their locals in memory (they are not inlined); the walker is stdlib (`std/runtime/unwind`) behind the `unwind` role. On 64-bit Windows the system unwinds, through the function of the `personality` role (`std/runtime/seh`), and C++ exceptions and panics cross each other ([Runtime](/compiler/runtime/#on-64-bit-windows)). Without the role `try` is `E0501`. See [Known limitations](/known-limitations/) for the limits (foreign frames).
 
 ---
 
@@ -586,7 +586,7 @@ All of it is in `std/`; `import "std"` or `from "std" import name` brings it in,
 | `std/os` | process control |
 | `std/cpu`, `std/gpu`, `std/hw` | CPU feature flags, GPU device discovery, and hardware facts from the OS |
 | `std/sys` | the native OS layer: `env`, per-OS raw calls (`linux`, `macos`, `windows`), `sock` and `uring`. Not for user code; reach it through the areas above |
-| `std/runtime` | `panic` (the registered `panic`), `unwind` (panic unwinding and the registered `unwind`, what `try`/`catch` run on) and `args` (the entry's `argc`/`argv` on Windows) |
+| `std/runtime` | `panic` (the registered `panic`), `unwind` (panic unwinding and the registered `unwind`, what `try`/`catch` run on), `seh` (the same on 64-bit Windows, with the registered `personality`) and `args` (the entry's `argc`/`argv` on Windows) |
 | `std/testing` | the test framework |
 
 Stdlib features are plain definitions that become `featureXxx` constants for `#if`: `-DfeatureDefaultAllocator=true` registers the default `alloc` and `free` (`xl` always passes it; a program that registers its own allocator leaves it out by calling `xlc` directly).
