@@ -115,18 +115,18 @@ The compiler and the stdlib are updated with `xl lc update` and `xl std update`,
 
 ## Uninstall
 
-The uninstall scripts are not release assets. They live on the `development` branch and are always run from there, so one script knows the layout of every version, including the older `xlang` binary and its Homebrew formula.
+The uninstall scripts are not release assets. They live on the `main` branch and are always run from there, so one script knows the layout of every version, including the older `xlang` binary and its Homebrew formula.
 
 macOS and Linux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/hasirciogluhq/xlang/development/scripts/uninstall.sh | bash
+curl -fsSL https://raw.githubusercontent.com/hasirciogluhq/xlang/main/scripts/uninstall.sh | bash
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/hasirciogluhq/xlang/development/scripts/uninstall.ps1 | iex
+irm https://raw.githubusercontent.com/hasirciogluhq/xlang/main/scripts/uninstall.ps1 | iex
 ```
 
 The script scans the well-known places, prints a numbered list, and asks which entries to remove: `all`, numbers and ranges (`1 3 5-7`), or nothing. The answer is read from the terminal, so it works through a pipe.
