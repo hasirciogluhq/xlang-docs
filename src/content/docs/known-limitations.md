@@ -18,7 +18,7 @@ Each entry is one intentional gap or one open decision. Everything not listed he
 
 ## Language and compiler
 
-- **C convention through pointers:** a `fn(...)` value and a virtual method of an `@repr(c)` class use the xlang convention, so a struct by value through either does not match C or C++ (a C function that passes one cannot be a value, `E0778`).
+- **C convention of virtual methods:** a virtual method of an `@repr(c)` class uses the xlang convention, so calling one from C++ passes floats and structs by value in the wrong place.
 - **No Itanium typeinfo:** the vtable of an `@repr(c)` class has a `null` typeinfo slot and no `_ZTI...` symbol.
 - **Interface escape check is `return`-only (`E0760`):** an interface over a stack object that escapes through a global, a field, an out-parameter or a variable is not detected.
 - **No owning interface:** an interface over a `new` object cannot be deleted through the interface, so the owner keeps the concrete pointer.
