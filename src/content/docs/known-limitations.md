@@ -8,7 +8,7 @@ Each entry is one intentional gap or one open decision. Everything not listed he
 
 - **No Windows arm64:** there is no Windows arm64 entry stub, so there is no Windows arm64 release of `xl` or `xlc`.
 - **Unsigned releases:** a release is checked against the SHA-256 in its own `checksums.txt`, which detects corruption but not a compromised host.
-- **No shell integration:** `xl` has no shell completion and no Homebrew formula.
+- **No Homebrew formula:** `xl` is installed by its install script only.
 - **Few stdlib programs run on real Windows:** CI runs the process, thread, IPv6 and HTTP server tests there; the other Windows e2e programs run under CrossOver/Wine only.
 - **Windows paths are Latin-1:** the file API widens a path byte by byte; only `fsListDir` converts UTF-8 to UTF-16.
 - **A Windows fd is a truncated handle:** it is the low 32 bits of the handle, and a socket fd carries bit 30.
