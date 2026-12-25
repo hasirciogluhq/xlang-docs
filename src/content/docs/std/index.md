@@ -28,6 +28,7 @@ The standard library is written in xlang and lives in its own repository, [`hasi
 - `std/thread`: threads (`threadStart`, or `threadStartSized` with a stack size), `sleepMs(ms)`, `Mutex`, `Cond`, `RwLock`, `Once`.
 - `std/os`: child processes (spawn, pipes, signals, elevation check) and the environment. See [Processes](/std/process/).
 - `std/cpu`, `std/gpu`, `std/hw`: CPU feature flags, GPU device discovery, and hardware facts the OS publishes. See [CPU features](/std/cpu/) and [System information](/std/system/).
+- `std/sys` without an OS: a kernel or firmware supplies memory, entropy, a clock and a console. See [Without an OS](/std/bare/).
 - `std/cloud`: an S3 client. See [Cloud storage](/std/cloud/).
 - `std/runtime`: panic, unwinding and stack switching. See [Runtime](/compiler/runtime/).
 - `std/testing`: the test framework. See [Testing](/compiler/testing/).
