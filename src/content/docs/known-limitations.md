@@ -52,7 +52,7 @@ Each entry is one intentional gap or one open decision. Everything not listed he
 - **`~x` in a constant is untyped:** in a `define` or a global initializer `~x` is `-x - 1`; cast the result.
 - **HIR does not fold constants:** `N * 2` is folded only in code generation.
 - **Gaps met while writing `xl`:** a `define` cannot hold an array of `str`, and `for x in [&a, &b]` yields `**T`, which method calls do not dereference.
-- **`try` unwinds by frame pointers:** foreign frames and separately compiled modules are not unwound, a function with cleanup keeps its locals in memory and is not inlined, and a cleanup that panics while unwinding is not handled.
+- **`try` unwinds by frame pointers, except on 64-bit Windows:** foreign frames and separately compiled modules are not unwound, a function with cleanup keeps its locals in memory and is not inlined, and a cleanup that panics while unwinding is not handled.
 - **Reachability roots are coarse:** every vtable and interface method is a root, so a used class or impl is kept whole, and a reachable path keeps its `@library` imports.
 - **Debug info has no struct or class types.**
 - **`--incremental` caches objects only:** semantic analysis still runs for every module, every function of a module other than the root is code-generated whether or not it is reached, and the root object, which holds the generic instances and drop glue, is generated again whenever any module changes.
