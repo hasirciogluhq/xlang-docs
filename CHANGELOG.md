@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.1.1](https://github.com/hasirciogluhq/xlang-docs/compare/v0.1.0...v0.1.1) (2026-12-25)
+
+
+### Documentation
+
+* --exact of an inline test program ([7d0cf0b](https://github.com/hasirciogluhq/xlang-docs/commit/7d0cf0bd0829d8236f40fe2f8c1fb7aee15fa503))
+* a nil interface value is no longer a known limitation ([075e930](https://github.com/hasirciogluhq/xlang-docs/commit/075e930a4f0cca2c44697c22c73c76ee58dadc68))
+* a program function does not replace an OS function of its name ([2719f21](https://github.com/hasirciogluhq/xlang-docs/commit/2719f211919981bfd8673b30c0494b47ab567cb9))
+* comparisons, attributes, nil interfaces and linking ([1205c95](https://github.com/hasirciogluhq/xlang-docs/commit/1205c95f6c8f19945d48dbfcef9eea512a1c8dad))
+* comparisons, delete and nil of interface values, unknown attributes, the arm64 baseline ([1e46cd0](https://github.com/hasirciogluhq/xlang-docs/commit/1e46cd041c3dec13db7c7876fd11a5090a6232f8))
+* compile-time calls, attribute functions, [@derive](https://github.com/derive), std/meta and std/derive ([a0ece8f](https://github.com/hasirciogluhq/xlang-docs/commit/a0ece8fe93ed36c6b1103d6004bcb68230edf63f))
+* **install:** xl v1.0.0-rc.11, and what a Mac gets for now ([#10](https://github.com/hasirciogluhq/xlang-docs/issues/10)) ([b9b3b2e](https://github.com/hasirciogluhq/xlang-docs/commit/b9b3b2e14a60ee93e13bc3db9fa73bf2f3cca6f1))
+* **std:** IPv6, regular expressions and the concurrent HTTP server ([81bfa18](https://github.com/hasirciogluhq/xlang-docs/commit/81bfa18a188d3b4ad0fc1be0e05ec9d4dde25b80))
+* **std:** Poller, non-blocking sockets and the macOS lock calls ([b342e5f](https://github.com/hasirciogluhq/xlang-docs/commit/b342e5fd81c3ed965d554e30b5ad07c04d0a5a05))
+* the macro keyword, variadic macros and function macros ([813a5a7](https://github.com/hasirciogluhq/xlang-docs/commit/813a5a75f7eeec2a9667945f14b6d01d682889af))
+* the new std algorithms: sorting, search, graphs, text, bits, primes, checksums ([e59b548](https://github.com/hasirciogluhq/xlang-docs/commit/e59b548c070f5ba55dec3a881ad53c0be06f7210))
+* **tls:** TLS 1.3 server groups and HelloRetryRequest ([95be78d](https://github.com/hasirciogluhq/xlang-docs/commit/95be78decce381378e95d9a97f8d117a71a5ae4c))
+* Windows sysroot, C runtime and drivers ([e00e64c](https://github.com/hasirciogluhq/xlang-docs/commit/e00e64c6ce50049b425a677ca0468ff9cd45ddfc))
+
 ## 0.1.0 (2026-12-24)
 
 
