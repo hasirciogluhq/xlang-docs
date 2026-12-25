@@ -19,7 +19,7 @@ The standard library is written in xlang and lives in its own repository, [`hasi
 - `std/time`: calendar arithmetic and RFC 3339 timestamps. See [Date and time](/std/time/).
 - `std/semver`: Semantic Versioning 2.0.0 parsing and precedence. See [Versions](/std/semver/).
 - `std/net/proto`: NTP, syslog and SOCKS5 messages. See [Network protocol messages](/std/protocols/).
-- `std/crypto`: SHA-1, SHA-2, SHA-3, MD4, MD5, BLAKE2, HMAC and the MAC interface; AES modes (CBC, CTR, ECB, CCM, XTS), AES-GCM, ChaCha20-Poly1305 and Salsa20; HKDF, PBKDF2 and scrypt; X25519 and X448; RSA, ECDSA, Ed25519 and Ed448; X.509, CRL, CSR, SPKI and key parsing. See [Cryptography](/std/crypto/).
+- `std/crypto`: SHA-1, SHA-2, SHA-3, MD4, MD5, BLAKE2, HMAC and the MAC interface; AES modes (CBC, CTR, ECB, CCM, XTS), AES-GCM, ChaCha20-Poly1305 and Salsa20; HKDF, PBKDF2 and scrypt; X25519, X448 and ML-KEM; RSA, ECDSA, Ed25519 and Ed448; X.509, CRL, CSR, SPKI and key parsing. See [Cryptography](/std/crypto/).
 - `std/checksum`: CRC-32, CRC-32C, CRC-64, Adler-32, FNV-1 and FNV-1a, and XXH64 (`xxh64(data, n, seed)`). Each CRC and Adler-32 has an `...Update` form that continues an earlier result.
 - `std/net`, `std/tls`, `std/http`: IPv4 and IPv6 addresses and name resolution, TLS 1.2 and 1.3, and the HTTP server and client. See [Addresses and name resolution](/std/net/), [TLS](/std/tls/), [HTTP](/std/http/) and [Event polling](/std/event-loop/).
 - `std/math`: integer, prime, bit and float helpers, fixed-width big integers, and the geometry types `Vec2`, `Vec3`, `Vec4`, `Rect`, `Mat2`, `Mat3`, `Mat4`, `Quaternion` and `Transform`. See [Mathematics](/std/math/).

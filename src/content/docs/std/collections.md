@@ -81,10 +81,12 @@ local v: i32 = r?
 
 `?` on a `Result` exits the caller with `Err(e)`; on an `Option` it exits with `None`.
 
-`Option<T>` has `isSome`, `isNone`, `unwrap`, `expect(msg)`, `unwrapOr(fallback)`, `map(f)`, `andThen(f)`
-and `okOr(err)`; `Result<T, E>` has `isOk`, `isErr`, `unwrap`, `expect(msg)`, `unwrapOr(fallback)`,
-`unwrapErr`, `map(f)`, `andThen(f)`, `mapErr(f)`, `okOption()` and `errOption()`, plus `takeOk`/`takeErr`,
-which write the payload through an `out` pointer and return whether that variant was live.
+`Option<T>` has `isSome`, `isNone`, `unwrap`, `expect(msg)`, `unwrapOr(fallback)`, `map(f)`, `andThen(f)`,
+`okOr(err)` and `take(out)`; `Result<T, E>` has `isOk`, `isErr`, `unwrap`, `expect(msg)`, `unwrapOr(fallback)`,
+`unwrapErr`, `map(f)`, `andThen(f)`, `mapErr(f)`, `okOption()` and `errOption()`, plus `takeOk(out)`
+and `takeErr(out)`. The `take` methods write the payload through an `out` pointer and return whether that variant was live. After
+`take` the `Option` is a `None`; after `takeOk` or `takeErr` returned true the `Result` holds zero
+bytes: do not read it again.
 `isSome`, `isNone`, `isOk` and `isErr` borrow the value, so testing a payload that needs drop does not
 drop it.
 

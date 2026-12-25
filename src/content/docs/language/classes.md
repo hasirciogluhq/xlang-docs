@@ -43,7 +43,7 @@ class Dog : Animal {
 
 - A class may declare `fn init(self, params...)`. Constructors take their parameters after `self`, may be overloaded, and return nothing (`E0722` otherwise).
 - A class may declare at most one `fn drop(self)`. A destructor takes only `self`, returns nothing, and is neither `virtual` nor `override` (`E0722` otherwise).
-- `T(args)` builds a new object: it is zeroed, its vptr is set, then `init` runs on it.
+- `T(args)` builds a new object: it is zeroed, its vptr is set, then `init` runs on it. The `init` of a field's class does not run by itself: a field of class type that `init` leaves out stays zero bytes, and `W0779` reports it unless that class's own `init()` stores only zeros.
 - A class **with** an `init`, or with a base class that declares one, cannot be built with a field literal; `T { ... }` and `new T { ... }` are then `E0723`. Any other class keeps the field literal.
 - A derived class runs the `init` without arguments of the nearest base class that declares an `init`: a derived `init` runs it first, and `T()` of a derived class without an `init` runs it alone. When that base has constructors but none without arguments, the derived class is `E0722`, at its `init`, or at its name when it has none (it would otherwise be built zeroed).
 - Inside an `init`, `self.f = v` on a droppable field is a raw store: the field holds zeroed memory there, so the old value is not dropped.
