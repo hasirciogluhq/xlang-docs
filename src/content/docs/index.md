@@ -19,6 +19,7 @@ Source files use the `.xl` extension. This site is the only documentation source
 - The `xl` command (`run`, `build`, `check`, `env`, `pkg`, `lc`, `self-update`): [The xl tool](/compiler/cli/)
 - Dependencies from git repositories, `xlang.local.toml`: [Packages](/compiler/packages/)
 - Running the test suites: [Testing](/compiler/testing/)
+- Testing and releasing on GitHub: [CI and releases](/compiler/ci/)
 - Examples: [Examples](/examples/)
 - Standard library overview: [Standard library](/std/)
 - Open decisions and deferred work: [Known limitations](/known-limitations/)

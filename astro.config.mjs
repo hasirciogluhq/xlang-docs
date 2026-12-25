@@ -53,6 +53,7 @@ export default defineConfig({
             page('compiler/packages', 'Packages'),
             page('compiler/runtime', 'Runtime'),
             page('compiler/testing', 'Testing'),
+            page('compiler/ci', 'CI and releases'),
             page('known-limitations', 'Known limitations'),
           ],
         },
