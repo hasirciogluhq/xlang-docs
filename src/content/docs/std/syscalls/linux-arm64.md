@@ -30,7 +30,11 @@ The numbers differ from x86-64 for the same call. Never copy a number between th
 | socket | 198 |
 | bind | 200 |
 | listen | 201 |
+| accept | 202 |
 | connect | 203 |
+| getsockname | 204 |
+| getpeername | 205 |
+| setsockopt | 208 |
 | sendto | 206 |
 | recvfrom | 207 |
 | accept4 | 242 |
