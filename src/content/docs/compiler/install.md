@@ -12,8 +12,6 @@ xlang is three pieces, each released on its own: the tool **`xl`** ([hasircioglu
 | macOS | yes | yes |
 | Windows | yes | no release yet |
 
-Releases of `xl` and `xlc` are built without the macOS archives for now. On a Mac, `install.sh` takes the newest release that has one; `xl lc install` needs the tag of the last compiler release that has one: `xl lc install v1.0.0-rc.18`.
-
 Every release holds one archive per OS and CPU and a combined `checksums.txt` (`sha256sum` format):
 
 | Repository | Asset |
@@ -33,13 +31,13 @@ Every release of `xl`, stable or pre-release, carries `install.sh` and `install.
 macOS and Linux:
 
 ```bash
-curl -fsSL https://github.com/hasirciogluhq/xlang/releases/download/v1.0.0-rc.13/install.sh | bash
+curl -fsSL https://github.com/hasirciogluhq/xlang/releases/download/v1.0.0-rc.14/install.sh | bash
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://github.com/hasirciogluhq/xlang/releases/download/v1.0.0-rc.13/install.ps1 | iex
+irm https://github.com/hasirciogluhq/xlang/releases/download/v1.0.0-rc.14/install.ps1 | iex
 ```
 
 The scripts:

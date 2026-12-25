@@ -212,7 +212,7 @@ The test program `xlc --test` builds takes the arguments `--format=json`, `--fro
 
 | Shell | Set up once |
 |-------|-------------|
-| bash | `echo 'source <(xl completion bash)' >> ~/.bashrc` |
+| bash | `echo 'eval "$(xl completion bash)"' >> ~/.bashrc`, on macOS `~/.bash_profile` |
 | zsh | `echo 'source <(xl completion zsh)' >> ~/.zshrc`, after the line that runs `compinit` |
 | fish | `xl completion fish > ~/.config/fish/completions/xl.fish` |
 | PowerShell | `Add-Content $PROFILE 'xl completion powershell \| Out-String \| Invoke-Expression'` |
