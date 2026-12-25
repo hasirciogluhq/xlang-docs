@@ -79,7 +79,8 @@ The TLS derivations (HKDF-Expand-Label of TLS 1.3 and the PRF of TLS 1.2, for SH
 
 | Function | Specification |
 |---|---|
-| `x25519(out, scalar, u)`, `x25519Base(out, scalar)` | RFC 7748 |
+| `x25519(out, scalar, u)`, `x25519Base(out, scalar)` | RFC 7748; the time does not depend on the scalar |
+| `mlkem768PublicKey(seed, pub)`, `mlkem768Encapsulate(pub, random, ct, secret)`, `mlkem768Decapsulate(seed, ct, secret)`, and the same three for `mlkem1024` | [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final), a key exchange that a quantum computer does not break. The private key is a seed of 64 random bytes, and an encapsulation takes 32 new random bytes; the sizes are `MLKEM768_PUBLIC`, `MLKEM768_CIPHERTEXT` and so on. The time does not depend on secrets. Use it together with X25519 |
 | `x448(out, scalar, u)`, `x448Base(out, scalar)` | RFC 7748 section 5; RFC 7748 section 6.2 public key checked |
 | `ed25519PublicKey(seed, pk)`, `ed25519Sign(seed, msg, mlen, sig)`, `ed25519Verify(pk, msg, mlen, sig)` | RFC 8032, section 5.1. Verified with RFC 8032 test 1; the scalar multiplication is not constant-time |
 | `ecdsaSign`, `ecdsaVerify` (P-256, P-384, P-521 and secp256k1, `ECDSA_SECP256K1`, `ECDSA_P521`) | FIPS 186-4; SEC 2 for secp256k1 |
