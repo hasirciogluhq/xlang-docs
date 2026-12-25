@@ -77,7 +77,6 @@ Each entry is one intentional gap or one open decision. Everything not listed he
 
 - **Allocator replacement is not tracked per block:** after `currentAllocator = v`, a block allocated before is freed through `v`, and a user `alloc` without a user `free` frees through the stdlib `free`.
 - **Reading `stdin()` is not thread-safe:** creating the shared `Stream` is, but its buffer has no lock.
-- **An interface cannot be set to `nil`:** the assignment compiles and crashes at run time; keep a `bool` next to an interface field that may have no value.
 
 ## The `xl` tool
 
