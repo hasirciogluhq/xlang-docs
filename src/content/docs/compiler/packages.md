@@ -26,7 +26,7 @@ The project root is the directory of the nearest `xlang.toml`, searched upward f
 
 ```toml
 [package]
-name = "myapp"                       # optional, informational
+name = "github.com/me/mylib"         # optional: the name the package's own tests and examples import it by
 root = "src"                         # optional: imports of this package resolve under src/
 edition = "2027-q1-merve"            # optional: the language edition of this package's modules
 
@@ -42,7 +42,8 @@ edition = "2027-q1-merve"            # optional: the language edition of this pa
 
 Rules:
 
-- Only `[dependencies]`, and `root` and `edition` in `[package]`, are read; every other table and key is kept as written.
+- Only `[dependencies]`, and `name`, `root` and `edition` in `[package]`, are read; every other table and key is kept as written.
+- `[package] name` may be the package's repository path. Files of the project then import the package the way its users do: with `name = "github.com/me/mylib"`, `test/a.test.xl` writes `from "github.com/me/mylib" import f`, and `xl test` and `xl run examples/demo.xl` read the sources of the project. Any other name (`"myapp"`) is informational.
 - A dependency key is a **repository path**: `host.tld/segment/...`. The first segment contains a dot; no segment is empty, `.` or `..`, or contains a space or `\`; `std` is not a dependency name. Keys are quoted (they contain `.` and `/`). A key listed twice is `E0740`.
 - A value is a version string, or an inline table with one reference (`version`, `tag`, `branch` or `rev`), `source`, or `path` alone. Two references, or `path` with anything else, is `E0740`. Without a reference the entry is `version = "latest"`. Any other key is `E0740`, so typos do not pass silently.
 - The references:

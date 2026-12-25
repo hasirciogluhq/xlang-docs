@@ -198,7 +198,7 @@ The compiler, the stdlib, the package roots and the extra flags of a file come f
 | Layer | Sets | Source |
 |-------|------|--------|
 | 1. The active toolchain | compiler, stdlib | `$XLANG_HOME/toolchain.toml` (`xlc = "<tag>"`, `std = "<tag>"`), written by `xl lc` and `xl std` |
-| 2. `xlang.toml` | package roots, language editions | each `xlang.lock` entry maps to `.xlang/cache/<repository>@<tag>`, each `path` dependency to its directory; `[package] edition` of the project and of each package |
+| 2. `xlang.toml` | package roots, language editions | each `xlang.lock` entry maps to `.xlang/cache/<repository>@<tag>`, each `path` dependency to its directory, and the project's own `[package] name`, when it is a repository path, to the project; `[package] edition` of the project and of each package |
 | 3. `xlang.local.toml` | compiler, stdlib, package roots, flags | `[toolchain] xlc/std`, `[modules]`, `[build] flags` ([Packages](/compiler/packages/#xlanglocaltoml)) |
 | 4. Environment | compiler, stdlib | `$XLC` (a compiler binary), `$XLANG_STD` (a stdlib directory) |
 | 5. Command line | stdlib | `--std=<dir>` |
