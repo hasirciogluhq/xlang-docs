@@ -149,7 +149,7 @@ Tests  2 failed, 2 passed (4 inline tests, 0 files, 8 at a time)
 - A test both roots reach (a module `main.xl` imports from the library) is reported once.
 - `--list` names the roots as `PATH (inline)`. A pattern runs only files, no inline tests. The test runner is part of the stdlib; with a stdlib that has none, `xl test` says that the inline tests are skipped.
 
-The test program `xlc --test` builds takes the arguments `--format=json`, `--from=N` (skip the first N tests) and names (run only the tests whose name contains one); `xl test -- <args>` passes more. Its JSON lines:
+The test program `xlc --test` builds takes the arguments `--format=json`, `--from=N` (skip the first N tests) and names (run only the tests whose name contains one, or with `--exact` is one); `xl test -- <args>` passes more. Its JSON lines:
 
 ```
 {"event":"start","count":4}
