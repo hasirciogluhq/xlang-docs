@@ -12,6 +12,8 @@ xlang is three pieces, each released on its own: the tool **`xl`** ([hasircioglu
 | macOS | yes | yes |
 | Windows | yes | no release yet |
 
+Releases of `xl` and `xlc` are built without the macOS archives for now. On a Mac, `install.sh` takes the newest release that has one; `xl lc install` needs the tag of the last compiler release that has one: `xl lc install v1.0.0-rc.18`.
+
 Every release holds one archive per OS and CPU and a combined `checksums.txt` (`sha256sum` format):
 
 | Repository | Asset |
@@ -31,13 +33,13 @@ Every release of `xl`, stable or pre-release, carries `install.sh` and `install.
 macOS and Linux:
 
 ```bash
-curl -fsSL https://github.com/hasirciogluhq/xlang/releases/download/v1.0.0-rc.10/install.sh | bash
+curl -fsSL https://github.com/hasirciogluhq/xlang/releases/download/v1.0.0-rc.11/install.sh | bash
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://github.com/hasirciogluhq/xlang/releases/download/v1.0.0-rc.10/install.ps1 | iex
+irm https://github.com/hasirciogluhq/xlang/releases/download/v1.0.0-rc.11/install.ps1 | iex
 ```
 
 The scripts:
@@ -51,7 +53,7 @@ The scripts install nothing but `xl`. The compiler and the stdlib are installed 
 
 | Option (`install.sh`) | Environment variable | Meaning |
 |-----------------------|----------------------|---------|
-| `--version <v>` | `XL_VERSION` | `xl` release to install. `latest` (default): the newest stable release, or the newest pre-release while there is no stable one. `latest-stable`: the newest stable release. `latest-rc`: the newest pre-release. A tag (`v1.0.0`, `1.0.0-rc.1`): that release. |
+| `--version <v>` | `XL_VERSION` | `xl` release to install. `latest` (default): the newest stable release, or the newest pre-release while there is no stable one. `latest-stable`: the newest stable release. `latest-rc`: the newest pre-release. A tag (`v1.0.0`, `1.0.0-rc.1`): that release. `install.sh` passes over a release without an archive for the machine unless a tag names it. |
 | `--dir <path>` | `XL_INSTALL_DIR` | Install directory. Default: `$HOME/.local/bin`. |
 
 Pass options through a pipe with `bash -s --`, for example `curl -fsSL <url> | bash -s -- --version latest-rc`. `install.sh` needs `curl`, `tar` and `sha256sum` or `shasum`. `install.ps1` reads `XL_VERSION` and `XL_INSTALL_DIR` the same way.
