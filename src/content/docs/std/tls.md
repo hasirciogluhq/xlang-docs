@@ -37,6 +37,24 @@ The client always validates the chain against the OS root store (`std/tls/trusts
 
 Every function that can fail returns `TLS_OK` (0) or a negative `TLS_ERR_*` code. After a handshake, `c.version` holds the protocol version (`TLS_1_2` or `TLS_1_3`) and `c.suite` the IANA cipher suite code; `tlsVersionName` and `tlsCipherSuiteName` in `std/tls/names` turn them into text. On `TLS_ERR_ALERT`, `c.alert` is the peer's alert description; on `TLS_ERR_CERT`, `c.trust` is the `TRUST_*` code of the chain check.
 
+### Over another stream
+
+The functions above own a socket and block its thread. A connection that starts in plain text and switches to TLS (STARTTLS, PostgreSQL), or whose reads must not block, such as one of a fiber runtime, runs over a `TlsTransport`:
+
+```xlang
+export interface TlsTransport {
+    fn read(self, buf: *u8, n: usize) -> isize     // at least one byte, 0 at the end, < 0 on failure
+    fn write(self, data: *u8, n: usize) -> bool    // all n bytes
+}
+```
+
+| Function | Does |
+|---|---|
+| `tlsClientOver(&c, &transport, host, min, max) -> i32` | runs the client handshake over the open stream, with the checks of `tlsConnectVersions` |
+| `tlsServerOver(&c, &transport, &credentials) -> i32` | runs the server handshake over the open stream |
+
+`tlsRead` and `tlsWrite` work as before. `tlsClose` sends `close_notify` and leaves the transport open: it belongs to the caller, must outlive the connection, and has its own timeouts. Do not let a `tlsRead` and a `tlsWrite` of one connection overlap, because a read may have to send a KeyUpdate or an alert. Credentials are only read, so any number of threads can share them.
+
 ### Server credentials
 
 | Function | Does |
@@ -85,6 +103,6 @@ The key is PKCS#8, PKCS#1 RSA or SEC1 EC (RSA up to 4096 bits, P-256, P-384) and
 | `truststore.xl` | the OS root store and chain validation |
 | `names.xl` | IANA version and cipher suite names |
 
-The key derivations and the record layer have no OS calls and are unit tests (`test/unit/tls.test.xl`: PRF, master secret and key block vectors, the TLS 1.3 schedule for both hashes, a seal and open round trip for every suite). The handshakes need sockets and are the e2e `tlsserver` / `tlsclient` pair, run once per key type and version.
+The key derivations and the record layer have no OS calls and are unit tests (`test/unit/tls.test.xl`: PRF, master secret and key block vectors, the TLS 1.3 schedule for both hashes, a seal and open round trip for every suite). The handshakes need sockets and are the e2e `tlsserver` / `tlsclient` pair, run once per key type and version, and `tlsover` for the transports.
 
 What is not implemented (HelloRetryRequest and P-256/P-384 key shares in the TLS 1.3 client, X25519MLKEM768, resumption, 0-RTT, client certificates, ALPN, SNI-based virtual hosting) is listed in [Known limitations](/known-limitations/).
