@@ -36,6 +36,8 @@ panic("something went wrong\n")
 
 The stdlib `panic` writes the message to stderr and exits the process with status 134. A program that registers its own `panic` replaces this. `panic` is `-> never`: its body must end every path with an endless loop or another `-> never` call (such as the process exit), and a path that calls it needs no `return` after it.
 
+`setPanicHook(on: fn(*u8))` names a function that gets the message of a panic no `try` catches, before the stdlib writes it: a crash reporter. When it returns, the panic goes on as without a hook. The hook must not wait for a lock, since the program may hold any.
+
 ## Unwinding and `try`
 
 A panic inside a `try` does not end the process. It continues in the `catch` block after the `defer` statements and drops of every frame between the panic and the `try` have run, innermost first, and the program goes on.
@@ -55,6 +57,8 @@ try {
 The compiler only emits landing pads, `try` snapshots and the pad table. The walker is stdlib code in `std/runtime/unwind`, registered with the `unwind` role.
 
 Unwinding walks frame pointers. A frame of foreign code (a C library callback, for example) therefore cannot be unwound, and every stack entry point must zero the frame pointer. See [Known limitations](/known-limitations/) for the remaining gaps.
+
+Code that leaves frames without unwinding them, by setting the stack pointer back, calls `forgetTries(low, high)` with the bounds of the stack it gives up. A `try` that was active there would otherwise be found by a later panic.
 
 ## Memory
 
