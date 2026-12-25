@@ -118,7 +118,7 @@ Each entry is one intentional gap or one open decision. Everything not listed he
 - **Fixed router sizes:** a route pattern and a group prefix are at most 128 bytes and a chain at most 8 handlers; a longer pattern stops the program.
 - **The router matches linearly:** static routes first, no radix tree, no case-insensitive redirect and no forwarding to another route.
 - **The HTTP client is minimal:** no cookie jar, keep-alive, decompression, proxy, HTTP/2, `Expect: 100-continue` or streamed request body, and the read timeout covers each read.
-- **TLS 1.2 and 1.3, ECDHE with AEAD only (the rustls set):** TLS 1.1 and older, RSA key transport, finite-field DHE, CBC and RC4 suites are not implemented on purpose. The TLS 1.3 client offers an x25519 key share only and refuses a HelloRetryRequest (the server, and TLS 1.2, also have P-256 and P-384); X25519MLKEM768 is not implemented; neither version has resumption, 0-RTT, client certificates, ALPN or SNI-based virtual hosting.
+- **TLS 1.2 and 1.3, ECDHE with AEAD only (the rustls set):** TLS 1.1 and older, RSA key transport, finite-field DHE, CBC and RC4 suites are not implemented on purpose. X25519MLKEM768 is not implemented; neither version has resumption, 0-RTT, client certificates, ALPN or SNI-based virtual hosting.
 - **TLS server keys:** PKCS#8, PKCS#1 RSA or SEC1 EC (RSA to 4096 bits, P-256, P-384), with no Ed25519 or encrypted keys and a chain of at most 60000 bytes.
 - **Certificate checks:** revocation, nameConstraints, extended key usage, critical extensions, policies and IP SANs are not checked.
 - **Root stores:** macOS reads `/etc/ssl/cert.pem` (not the keychain), Windows reads the `ROOT` store without on-demand roots or policy stores.
