@@ -91,6 +91,7 @@ export default defineConfig({
             page('std/syscalls/macos-xnu', 'macOS (XNU) numbers'),
           ],
         },
+        { label: 'Libraries', items: [page('libraries/messages', 'Messages (xl-ulak, xl-proto)')] },
       ],
     }),
   ],
