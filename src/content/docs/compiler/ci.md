@@ -70,7 +70,7 @@ jobs:
 | --- | --- | --- |
 | `entry` | | The program root; empty for a library |
 | `name` | the repository's name | The name of the executable and of the archives |
-| `targets` | `linux-amd64 linux-arm64 windows-amd64` | Also `windows-arm64`, `darwin-amd64` and `darwin-arm64` |
+| `targets` | `linux-amd64 linux-arm64 windows-amd64 darwin-amd64 darwin-arm64` | Also `windows-arm64` |
 | `flags` | `-O2` | Flags of `xl build`, one argument per line; `{version}` is the version without its `v` |
 | `files` | `README.md` and `LICENSE`, those that exist | Files to put next to the executable, one per line |
 | `test` | `xl test` | What must pass on the tag before the build |
