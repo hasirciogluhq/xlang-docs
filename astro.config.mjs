@@ -61,6 +61,7 @@ export default defineConfig({
           items: [
             page('std', 'Overview'),
             page('std/strings', 'Strings'),
+            page('std/regex', 'Regular expressions'),
             page('std/collections', 'Collections'),
             page('std/crypto', 'Cryptography'),
             page('std/math', 'Mathematics'),
@@ -74,6 +75,7 @@ export default defineConfig({
             page('std/process', 'Processes'),
             page('std/time', 'Date and time'),
             page('std/semver', 'Versions (SemVer)'),
+            page('std/net', 'Addresses and name resolution'),
             page('std/protocols', 'Network protocol messages'),
             page('std/random', 'Random and identifiers'),
             page('std/event-loop', 'Event polling'),

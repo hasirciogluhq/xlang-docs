@@ -9,12 +9,10 @@ Each entry is one intentional gap or one open decision. Everything not listed he
 - **No Windows arm64:** there is no Windows arm64 entry stub, so there is no Windows arm64 release of `xl` or `xlc`.
 - **Unsigned releases:** a release is checked against the SHA-256 in its own `checksums.txt`, which detects corruption but not a compromised host.
 - **No shell integration:** `xl` has no shell completion and no Homebrew formula.
-- **Windows is verified under Wine only:** the Windows e2e programs run under CrossOver/Wine, never on real Windows, and `threads` and `panics` are not run there.
-- **Windows threads are unverified:** `std/thread` on Windows (`CreateThread`, `WaitOnAddress`) is cross-built only and has not run under Wine or on Windows yet.
+- **Few stdlib programs run on real Windows:** CI runs the process, thread, IPv6 and HTTP server tests there; the other Windows e2e programs run under CrossOver/Wine only.
 - **Windows paths are Latin-1:** the file API widens a path byte by byte; only `fsListDir` converts UTF-8 to UTF-16.
 - **A Windows fd is a truncated handle:** it is the low 32 bits of the handle, and a socket fd carries bit 30.
 - **Windows links and permissions:** only the read-only attribute is mapped, a symbolic link's file or directory kind is fixed when it is created, creating one needs Developer Mode, and `readLink` does not read junctions.
-- **No `try` on Windows:** the register snapshot of `try` is not written for Windows, so `try` is an error there.
 - **Linux hooks are checked in Docker only:** the Linux `_start` stub and the `.init_array`/`.fini_array` hooks run only in the Docker e2e legs, and the shared-library load test runs on macOS only.
 - **Linux links statically:** `-l<name>` needs a static archive on the linker's search path, and dynamic linking (PT_INTERP, PLT/GOT) is not implemented.
 
@@ -78,7 +76,8 @@ Each entry is one intentional gap or one open decision. Everything not listed he
 ## Runtime and memory
 
 - **Allocator replacement is not tracked per block:** after `currentAllocator = v`, a block allocated before is freed through `v`, and a user `alloc` without a user `free` frees through the stdlib `free`.
-- **`stdin()` is not thread-safe:** the shared `Stream` and its buffer have no lock.
+- **Reading `stdin()` is not thread-safe:** creating the shared `Stream` is, but its buffer has no lock.
+- **An interface cannot be set to `nil`:** the assignment compiles and crashes at run time; keep a `bool` next to an interface field that may have no value.
 
 ## The `xl` tool
 
@@ -90,7 +89,7 @@ Each entry is one intentional gap or one open decision. Everything not listed he
 - **No test discovery:** a test file registers its tests with `test(&s, "name", fn)` and returns `suiteRun`.
 - **No chained matchers:** the matchers are typed functions (`expectEq`, `expectEqStr`, `expectNear`, ...).
 - **A panic ends the file's run:** `std/testing` does not use `try` yet.
-- **`xl test` has no per-file timeout and no regular-expression patterns:** the stdlib has no timed wait for a child process and no regular expressions; patterns are files, directories, globs and substrings. A glob has no `[...]` class (`globMatch` has none), and a directory with more than 4096 entries is searched only in part (`fsListDir` reads into a fixed buffer).
+- **`xl test` has no per-file timeout and no regular-expression patterns:** the stdlib has no timed wait for a child process, and `xl` does not use `std/regex` yet; patterns are files, directories, globs and substrings. A glob has no `[...]` class (`globMatch` has none), and a directory with more than 4096 entries is searched only in part (`fsListDir` reads into a fixed buffer).
 - **The native e2e runner is unix-only:** Windows is covered by `run.sh` under CrossOver and by the CI job that runs `process.xl`, and the runner has no per-test timeout.
 
 ## Stdlib text, data formats and files
@@ -112,17 +111,18 @@ Each entry is one intentional gap or one open decision. Everything not listed he
 
 ## Stdlib networking and HTTP
 
-- **No IPv6 sockets or address types:** the public network layer on top of `std/sys/sock` is not written.
-- **The HTTP server is sequential:** one connection at a time with a blocking `accept` and `Connection: close`, so a slow client stalls others for up to the 20 s receive timeout.
-- **HTTP request limits:** request bodies need `Content-Length`, and the server has no keep-alive, panic recovery, body binding or static-file helpers.
+- **Addresses are tried one after the other:** `connectAny` has no Happy Eyeballs (RFC 8305), so an address that never answers costs the connect timeout of the OS, and an IPv6 zone is a number, not an interface name.
+- **A Windows HTTP connection holds a thread:** WSAPoll has no one-shot set that threads can share, so `workers` limits the open connections there, not only the running handlers.
+- **An HTTPS client that stops inside a TLS record holds a worker** until the 10 s read timeout.
+- **HTTP request limits:** a body is at most 1 MiB and is read whole before the handler runs, and the server has no body binding, static-file helpers, HTTP/2 or graceful shutdown.
+- **Regular expressions:** no Unicode classes (`\p{...}`), and `(?i)`, `\w`, `\d`, `\s` and `\b` are ASCII. Back-references and look-around are left out on purpose, because they cannot be matched in linear time.
 - **Fixed router sizes:** a route pattern and a group prefix are at most 128 bytes and a chain at most 8 handlers; a longer pattern stops the program.
 - **The router matches linearly:** static routes first, no radix tree, no case-insensitive redirect and no forwarding to another route.
-- **Open HTTP rules:** several differing `Content-Length` values (the first is used) and the absolute-URI and `*` target forms ([HTTP audit](/std/http-audit/)).
-- **The HTTP client is minimal:** no cookie jar, keep-alive, decompression, proxy, IPv6, HTTP/2, `Expect: 100-continue` or streamed request body, and the read timeout covers each read.
+- **The HTTP client is minimal:** no cookie jar, keep-alive, decompression, proxy, HTTP/2, `Expect: 100-continue` or streamed request body, and the read timeout covers each read.
 - **TLS 1.2 and 1.3, ECDHE with AEAD only (the rustls set):** TLS 1.1 and older, RSA key transport, finite-field DHE, CBC and RC4 suites are not implemented on purpose. TLS 1.3 offers and accepts x25519 key shares only (TLS 1.2 also has P-256 and P-384) and has no HelloRetryRequest; neither version has resumption, 0-RTT, client certificates, ALPN or SNI-based virtual hosting.
 - **TLS server keys:** PKCS#8, PKCS#1 RSA or SEC1 EC (RSA to 4096 bits, P-256, P-384), with no Ed25519 or encrypted keys and a chain of at most 60000 bytes.
 - **Certificate checks:** revocation, nameConstraints, extended key usage, critical extensions, policies and IP SANs are not checked.
-- **Root stores:** macOS reads `/etc/ssl/cert.pem` (not the keychain), Windows reads the `ROOT` store without on-demand roots or policy stores, and the root bundle is cached without a lock.
+- **Root stores:** macOS reads `/etc/ssl/cert.pem` (not the keychain), Windows reads the `ROOT` store without on-demand roots or policy stores.
 - **Handshake limits:** 64 KiB per message and 8 certificates.
 - **Readiness polling on Windows is WSAPoll:** it reports sockets only, holds at most 256 watches per process, returns at once on an empty set, and is not run on real Windows.
 - **IOCP and io_uring are not wired in:** a completion backend does not fit the readiness API, and `std/sys/uring` stops at a NOP round trip (Docker's seccomp profile refuses it).

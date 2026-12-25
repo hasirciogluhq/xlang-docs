@@ -25,9 +25,11 @@ The client always validates the chain against the OS root store (`std/tls/trusts
 |---|---|
 | `tlsConnect(&c, ip, port, host) -> i32` | connects to `ip:port` (host-order IPv4), sends `host` as SNI and verifies the certificate for it; TLS 1.2 or 1.3 |
 | `tlsConnectVersions(&c, ip, port, host, min, max) -> i32` | the same with the version range `min..=max` (`TLS_1_2`, `TLS_1_3`) |
-| `tlsConnectHost(&c, host, port) -> i32` | resolves `host` with `std/net/dns`, then `tlsConnect` |
-| `tlsListen(ip, port) -> i32` | a listening TCP socket for `tlsAccept` (`0` = every interface), or -1 |
+| `tlsConnectHost(&c, host, port) -> i32` | resolves `host` with `std/net/dns` and connects to the first of its IPv6 and IPv4 addresses that accepts; `host` may be an address literal |
+| `tlsListen(ip, port) -> i32` | a listening TCP socket for `tlsAccept` (host-order IPv4, `0` = every interface), or -1 |
+| `tlsListenIp(&ip, port) -> i32` | the same on an [`IpAddr`](/std/net/); `::` takes IPv6 and IPv4 clients |
 | `tlsAccept(listenFd, &credentials, &c) -> i32` | accepts one connection and runs the server handshake |
+| `tlsHandshake(fd, &credentials, &c) -> i32` | runs the server handshake on a connection that is accepted already |
 | `tlsWrite(&c, data, n) -> bool` | sends application data, split into records of at most 2^14 bytes |
 | `tlsRead(&c, buf, cap) -> isize` | the next application data; 0 at end of stream (`c.closedByPeer` tells a clean `close_notify` from a bare TCP close), a negative `TLS_ERR_*` on failure |
 | `tlsClose(&c)` | sends `close_notify`, closes the socket and frees the record buffers; safe after a failed connect |
