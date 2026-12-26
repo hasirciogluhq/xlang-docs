@@ -89,7 +89,8 @@ $XLANG_HOME/bin/                   the programs of `xl install`, recorded in $XL
 - Without a tag, the newest stable release is taken, or the newest pre-release while the repository has no stable one. A tag may be partial: `v1` is the newest `v1.x.x`, `v1.2` the newest `v1.2.x`.
 - A release that is already installed is not downloaded again.
 - Every asset is checked against its release's `checksums.txt` before it is unpacked (`E0792`); a compiler is run once with `--version` before it is moved into place (`E0793`).
-- Release tags are read with `git ls-remote`, so `git` must be on `PATH`; assets are downloaded with the stdlib's HTTPS client.
+- Release tags are read with `git ls-remote`, so `git` must be on `PATH`; assets are downloaded over HTTPS with a verified certificate. Proxy variables such as `HTTPS_PROXY` are not read, and a redirect from HTTPS to HTTP is refused. On Linux the system's root certificates are needed (the `ca-certificates` package).
+- A release is tagged before its files are uploaded. Without a tag, and with a partial one, a newest release that has no `checksums.txt` yet is named (`skipping v1.2.0: ...`) and the one before it is taken, at most three times. A tag written in full is not replaced: it fails with `E0791`. `xl self-update` does the same.
 - `$XLANG_MIRROR` replaces GitHub with a directory laid out as `<mirror>/<owner>/<repository>/<tag>/<asset>`, for machines without access to GitHub (the tag directories are the release list).
 
 A project can use another compiler or stdlib than the active pair: `[toolchain]` in `xlang.local.toml`, `$XLC`, `$XLANG_STD` or `--std=<dir>` (see [The build environment](/compiler/cli/#the-build-environment)). That is how the compiler and the stdlib are developed from their checkouts.
@@ -106,6 +107,7 @@ xl self-update --force    # reinstall or downgrade
 The command lists the releases of `hasirciogluhq/xlang` and compares the newest with the running version (`xl version`):
 
 - A stable `xl` takes the newest stable release, or the newest pre-release while there is no stable one. A pre-release `xl` (such as `1.0.0-rc.1`) takes the newest release of any kind, so a release candidate follows the next candidates and then the stable release.
+- A newest tag whose release has no files yet is passed over, as for `xl lc` above.
 - When the installed version is the newest or newer, it prints `xl <version> is up to date` and exits with 0.
 - Otherwise it downloads the archive for the host, verifies it against `checksums.txt`, unpacks it next to the running binary, runs it once with `--version` (it must report the release's version, `E0793`) and renames it over the running binary, so an interrupted update leaves the old `xl`. Windows cannot replace a running executable but can rename it, so the old binary is first moved aside as `xl.old.exe`, removed by the next update.
 - A binary under Homebrew's `Cellar` is refused (`E0793`): the package manager owns it.
@@ -151,12 +153,20 @@ Without a terminal to ask on, `uninstall.sh` stops unless `--yes` or `--list` is
 
 ## Building from source
 
-`xl` is written in xlang. With a compiler and a checkout of the xlang repository (its `xl-std` submodule is the stdlib):
+`xl` is written in xlang and uses packages (`xlang.toml`, `xlang.lock`), so a released earlier `xl` builds it. `scripts/build.sh` of the [xlang repository](https://github.com/hasirciogluhq/xlang) downloads the release it pins, checks its SHA-256, installs the packages and builds. It needs `bash`, `curl`, `git`, a compiler and the stdlib; `$XLC` and `$XLANG_STD` name them, otherwise the active ones are taken (`xl lc install`, `xl std install`):
 
 ```bash
-git clone --recurse-submodules https://github.com/hasirciogluhq/xlang
-cd xlang/src
-xlc main.xl -M std=../xl-std/src --import std -DfeatureDefaultAllocator=true '-DxlVersion="1.0.0-dev"' -O2 -o ../xl
+git clone https://github.com/hasirciogluhq/xlang
+cd xlang
+scripts/build.sh '-DxlVersion="1.0.0-dev"' -O2 -o xl
 ```
 
-Without `-DxlVersion` the binary reports `0.0.0-dev`. The tests are `test/run.sh <xl> <xlc> xl-std` ([Testing](/compiler/testing/#the-xl-tool)).
+With the release and the packages fetched, later builds need no network. `$XL_BOOTSTRAP` names another `xl` to build with.
+
+Without any `xl`, git and the compiler are enough. The script clones the packages at the commits of `xlang.lock` and passes them with `-M`:
+
+```bash
+scripts/build.sh --plain /path/to/xlc /path/to/xl-std/src -O2 -o xl
+```
+
+Without `-DxlVersion` the binary reports `0.0.0-dev`. The tests are `test/run.sh <xl> <xlc> <stdlib import root>` ([Testing](/compiler/testing/#the-xl-tool)).
