@@ -89,6 +89,7 @@ $XLANG_HOME/bin/                   the programs of `xl install`, recorded in $XL
 - Without a tag, the newest stable release is taken, or the newest pre-release while the repository has no stable one. A tag may be partial: `v1` is the newest `v1.x.x`, `v1.2` the newest `v1.2.x`.
 - A release that is already installed is not downloaded again.
 - Every asset is checked against its release's `checksums.txt` before it is unpacked (`E0792`); a compiler is run once with `--version` before it is moved into place (`E0793`).
+- Unpacking refuses the whole archive, and leaves nothing behind, when a name or a link leads out of the destination or two entries name one file (on macOS and Windows also names that differ in case only).
 - Release tags are read with `git ls-remote`, so `git` must be on `PATH`; assets are downloaded over HTTPS with a verified certificate. Proxy variables such as `HTTPS_PROXY` are not read, and a redirect from HTTPS to HTTP is refused. On Linux the system's root certificates are needed (the `ca-certificates` package).
 - A release is tagged before its files are uploaded. Without a tag, and with a partial one, a newest release that has no `checksums.txt` yet is named (`skipping v1.2.0: ...`) and the one before it is taken, at most three times. A tag written in full is not replaced: it fails with `E0791`. `xl self-update` does the same.
 - `$XLANG_MIRROR` replaces GitHub with a directory laid out as `<mirror>/<owner>/<repository>/<tag>/<asset>`, for machines without access to GitHub (the tag directories are the release list).
