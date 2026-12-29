@@ -11,7 +11,7 @@ export function SideMenu({ place }: { place: Place }) {
           <ul>
             {group.pages.map((p) => (
               <li key={p.url}>
-                <Link to={p.url} aria-current={p.url === place.page.url ? "page" : undefined}>
+                <Link to={p.url} activeOptions={{ exact: true, includeHash: false }}>
                   {p.title}
                 </Link>
               </li>
