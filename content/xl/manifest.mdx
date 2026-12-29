@@ -26,6 +26,7 @@ indent = 4
 
 [dependencies]
 "github.com/user/repo" = "v1.2.0"
+xl-web = "v3.0.0"
 ```
 
 ### [package]
@@ -37,6 +38,8 @@ indent = 4
 | `edition` | the edition of the language; there is one |
 
 ### [dependencies]
+
+The key is a repository in quotes, or a [short name](/xl/packages/) of the package index.
 
 | Value | Means |
 | --- | --- |
@@ -65,6 +68,8 @@ source = "https://github.com/hasirciogluhq/xl-color.git"
 ```
 
 It holds the exact commit of every package, also of those that your packages need (`indirect = true`). Everybody who builds the project gets the same code. Do not edit it.
+
+A package that is listed by a short name has one more line, `names = ["xl-web"]`. With it a build and an install need no package index.
 
 ## xlang.local.toml
 

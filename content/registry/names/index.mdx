@@ -9,7 +9,18 @@ A short name stands for an address: `color` for `github.com/user/xl-color`.
 xl pkg install color
 ```
 
-`xl` asks the registry once and writes the **address** to `xlang.toml` and `xlang.lock`. A build never depends on who owns a name. Imports always use the address.
+In `xlang.toml` it is a dependency like any other, and an import takes it too:
+
+```toml title="xlang.toml"
+[dependencies]
+color = "v1.0.0"
+```
+
+```xlang fragment
+from "color" import red
+```
+
+`xl` asks the registry once and writes the **address** and the commit to `xlang.lock`. After that a build never depends on who owns the name.
 
 ## Claim a name
 
@@ -40,7 +51,7 @@ xl pkg install color          # asks
 xl pkg install color --yes    # takes it
 ```
 
-In a script without a terminal it stops instead of asking. Projects that installed the old package keep it, because their files have its address.
+In a script without a terminal it stops instead of asking. Projects that installed the old package keep it, because `xlang.lock` has its address. `xl pkg update` asks before it takes the new one.
 
 When a repository is deleted and made again, its name stops working until an admin of the new one takes it over.
 

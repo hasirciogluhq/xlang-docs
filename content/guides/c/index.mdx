@@ -1,0 +1,203 @@
+---
+title: Calling C
+description: Call C functions from xlang - declarations, structs, texts, callbacks and enums, with a C file, an xlang file and the commands that build them.
+---
+
+xlang calls a C function directly: no wrapper, no generator, no cost at run time. You write a `declare` for each function, compile the C file to an object, and give both to `xl build`.
+
+## The C side
+
+`sum.c`:
+
+```c
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct { double x, y; } Point;
+typedef enum { SHAPE_DOT = 0, SHAPE_LINE = 1 } Shape;
+
+Point middle(Point a, Point b) {
+    Point m = { (a.x + b.x) / 2, (a.y + b.y) / 2 };
+    return m;
+}
+
+int32_t sum_all(const int32_t *values, size_t count) {
+    int32_t sum = 0;
+    for (size_t i = 0; i < count; i++) sum += values[i];
+    return sum;
+}
+
+/* The caller frees the result with free(). */
+char *join(const char *a, const char *b) {
+    char *out = malloc(strlen(a) + strlen(b) + 1);
+    strcpy(out, a);
+    strcat(out, b);
+    return out;
+}
+
+void for_each(const int32_t *values, size_t count, void (*visit)(int32_t value, void *context), void *context) {
+    for (size_t i = 0; i < count; i++) visit(values[i], context);
+}
+
+const char *shape_name(Shape s) { return s == SHAPE_LINE ? "line" : "dot"; }
+```
+
+## The xlang side
+
+`main.xl`:
+
+```xlang module warns
+from "std" import fromC, println
+
+@repr(c) struct Point { x: f64, y: f64 }
+enum Shape: i32 { Dot, Line }
+
+declare fn middle(a: Point, b: Point) -> Point
+declare fn sum_all(values: *i32, count: usize) -> i32
+declare fn join(a: *u8, b: *u8) -> *u8
+declare fn free(p: *void)
+declare fn for_each(values: *i32, count: usize, visit: fn(c)(i32, *void), context: *void)
+declare fn shape_name(s: Shape) -> *u8
+
+/// C calls this one, so it is `export(c)`.
+export(c) fn addTo(value: i32, context: *void) {
+    local total = context as *i64
+    *total += value
+}
+
+@entry fn main() -> i32 {
+    // A struct by value, in and out.
+    local m = middle(Point { x: 0.0, y: 0.0 }, Point { x: 4.0, y: 2.0 })
+    println("{} {}", m.x, m.y)
+
+    // An array: the address of the first element and the count.
+    local values: [i32; 4] = [1, 2, 3, 4]
+    println("{}", sum_all(&values[0], values.len))
+
+    // A text that C allocated: C's `free` gives it back.
+    local text = join("hello ", "world")
+    defer free(text as *void)
+    println("{}", fromC(text))
+
+    // A callback with its context.
+    local total: i64 = 0
+    for_each(&values[0], values.len, addTo, &total as *void)
+    println("{}", total)
+
+    println("{}", fromC(shape_name(Shape.Line)))
+    return 0
+}
+```
+
+## Build and run
+
+```bash
+cc -c sum.c -o sum.o
+xl build main.xl sum.o --allow W0301 -o app
+./app
+```
+
+```text
+2.0 1.0
+10
+hello world
+10
+line
+```
+
+`W0301` says that a declared function is not in the xlang files. Here it is in `sum.o`, so `--allow W0301` turns the warning off. If the object lacks it too, the linker stops with an error.
+
+| System | Add | Why |
+| --- | --- | --- |
+| macOS | nothing | the C library is part of the system |
+| Linux | `--crt dynamic` | an xlang program has no C library, and `sum.c` uses `malloc`. Works only when you build on Linux |
+| Windows | `--crt ucrt` | the same; `ucrtbase.dll` is part of Windows |
+
+C code that uses nothing of the C library needs no `--crt` on any system.
+
+## Types
+
+| C | xlang |
+| --- | --- |
+| `int8_t int16_t int32_t int64_t` | `i8 i16 i32 i64` |
+| `uint8_t uint16_t uint32_t uint64_t` | `u8 u16 u32 u64` |
+| `int`, `unsigned int` | `i32`, `u32` |
+| `long`, `unsigned long` | `i64`, `u64`; on Windows `i32`, `u32` |
+| `size_t`, `ptrdiff_t` | `usize`, `isize` |
+| `float`, `double` | `f32`, `f64` |
+| `bool` | `bool` |
+| `T *`, `const T *` | `*T` |
+| `void *` | `*void` |
+| `char *`, a text | `*u8` |
+| `struct T { ... }` | `@repr(c) struct T { ... }` |
+| `struct T;` with no body | `struct T { opaque: u8 }`, used only as `*T` |
+| `enum` | `enum T: i32 { ... }` |
+| `int32_t (*f)(void *)` | `fn(c)(*void) -> i32` |
+| `NULL` | `nil` |
+
+## Texts
+
+| You have | C wants | Write |
+| --- | --- | --- |
+| a literal | `const char *` | `join("a", "b")` as it is |
+| a `String` | `const char *` | `text.cstr()` |
+| a `str` | `const char *` and a length | `text.ptr`, `text.len` |
+| a `str` | `const char *` only | `String(text)`, then `.cstr()`: a `str` has no zero at its end |
+| a `*u8` from C | - | `fromC(p)` gives a `str` that is a view of C's memory; `String(fromC(p))` copies it |
+
+## Who frees
+
+What C allocated goes back to C, with the function that the library names for it. What xlang allocated is freed by xlang. The two may have different heaps.
+
+A class makes that automatic:
+
+```xlang module warns
+from "std" import fromC
+
+declare fn join(a: *u8, b: *u8) -> *u8
+declare fn free(p: *void)
+
+/// A text that C allocated. It is freed when the value is dropped.
+class CText {
+    raw: *u8
+
+    fn init(self, raw: *u8) { self.raw = raw }
+    fn drop(self) { if self.raw != nil { free(self.raw as *void) } }
+    fn text(self) -> str { return self.raw == nil ? "" : fromC(self.raw) }
+}
+
+export fn greeting() -> CText { return CText(join("hello ", "world")) }
+```
+
+## A library of the system
+
+`@library` names the library, so nothing has to be added to the command:
+
+```xlang module
+@library("sqlite3") declare fn sqlite3_libversion() -> *u8
+```
+
+| System | `@library("name")` is |
+| --- | --- |
+| macOS | a library or framework of the system |
+| Linux | `libname.a`, or `libname.so` with `--crt dynamic` |
+| Windows | `name.dll`; no import library is needed |
+
+For a library in your own folder give the file: `xl build main.xl vendor/libz.a -o app`.
+
+## Common mistakes
+
+| Mistake | What happens | Right |
+| --- | --- | --- |
+| a struct without `@repr(c)` | fields in another order, wrong values | `@repr(c) struct` |
+| a callback without `export(c)` or a type without `(c)` | an error, or a crash on Windows | `export(c) fn`, `fn(c)(...)` |
+| `i32` for a `size_t` | wrong counts | `usize` |
+| a closure as a callback | it does not fit | an `export(c) fn` with a context pointer |
+| a panic inside a callback | it must not pass through C | `try` in the callback |
+
+The compiler cannot see the C file: whether a declaration fits is your responsibility.
+
+## Related
+
+[Calling xlang from C](/guides/c/from-c/), [Calling C++](/guides/cpp/), [External code](/language/external-code/), [The linker](/compiler/linker/)

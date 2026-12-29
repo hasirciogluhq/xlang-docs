@@ -1,7 +1,3 @@
-/guides/build/
-/guides/c/
-/guides/cpp/
-/guides/rust/
 /guides/bare-metal/
 /guides/cortex-m/
 /guides/windows-drivers/

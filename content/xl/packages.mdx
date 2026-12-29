@@ -3,13 +3,13 @@ title: xl pkg
 description: Add, update and remove the packages of a project, and what is checked on the way.
 ---
 
-A package is a git repository with `.xl` files. Its name is its address: `github.com/user/repo`.
+A package is a git repository with `.xl` files. Its name is its address, `github.com/user/repo`. Many also have a [short name](/registry/names/) in the package index, such as `xl-web`. Both work everywhere: on the command line, in `xlang.toml` and in an import.
 
 ```sh
 xl pkg install github.com/hasirciogluhq/xl-color
 ```
 
-This adds the newest release to `xlang.toml`, downloads it and writes `xlang.lock`. Then import it by the same name:
+This adds the newest release to `xlang.toml`, downloads it and writes `xlang.lock`. Then import it by the name you installed it with:
 
 ```xlang norun
 from "std" import println
@@ -38,7 +38,28 @@ from "github.com/hasirciogluhq/xl-color" import red
 | `xl pkg outdated` | those with a newer release |
 | `xl pkg clean` | deletes the downloads of all projects |
 
-`PACKAGE` is a repository, or a [short name](/registry/names/) of the package index. The files always get the repository.
+`PACKAGE` is a repository or a [short name](/registry/names/). `xlang.toml` keeps the form that you type. `update` and `remove` find a package by either form.
+
+## Address or short name
+
+```toml title="xlang.toml"
+[dependencies]
+"github.com/abc/xl-color" = "v1.0.0"
+xl-web = "v3.0.0"
+```
+
+| | Address | Short name |
+| --- | --- | --- |
+| Import | `from "github.com/abc/xl-color" import red` | `from "xl-web" import App`, or by its address |
+| First install | asks git only | asks the package index once |
+| Later builds and installs | `xlang.lock` | `xlang.lock`, which has the address and the commit |
+| When the name goes to another package | - | nothing changes; `xl pkg update` asks first |
+| Private or unlisted packages | yes | no |
+
+- List a package once. Both forms of one repository in the same file are `E0740`.
+- A short name takes a version only, no `path`, `branch` or `source`.
+- A build has one meaning for each short name. If two packages mean different repositories by it, `xl` stops with `E0743`.
+- For a package that others will use, prefer addresses: they do not depend on the index.
 
 ## Versions
 

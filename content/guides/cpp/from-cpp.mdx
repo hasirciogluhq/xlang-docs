@@ -1,0 +1,85 @@
+---
+title: Calling xlang from C++
+description: Use an xlang library from C++ with the header the compiler writes and a unique_ptr that frees the objects.
+---
+
+The library exports C functions, and the header that the compiler writes works in C++ as it is: it has `extern "C"` in it.
+
+## The library
+
+`counter.xl`:
+
+```xlang module
+from "std" import fromParts, String, Vec
+
+@repr(c) export struct Size { width: f64, height: f64 }
+
+export(c) fn shapes_area(s: Size) -> f64 { return s.width * s.height }
+
+export class Counter { names: Vec<String> }
+
+/// Makes a counter. Give it back with `shapes_counter_free`.
+export(c) fn shapes_counter_new() -> *Counter { return new Counter() }
+
+export(c) fn shapes_counter_add(c: *Counter, name: *u8, length: usize) {
+    c.names.push(String(fromParts(name, length)))
+}
+
+export(c) fn shapes_counter_count(c: *Counter) -> usize { return c.names.length() }
+
+export(c) fn shapes_counter_free(c: *Counter) { delete c }
+```
+
+```bash
+xl build counter.xl --emit static -o libcounter.a
+xl build counter.xl --emit header -o counter.h
+```
+
+## The C++ program
+
+`host.cpp`:
+
+```cpp
+#include <iostream>
+#include <memory>
+#include <string_view>
+
+#include "counter.h"
+
+struct CounterFree {
+    void operator()(Counter *c) const { shapes_counter_free(c); }
+};
+using CounterPtr = std::unique_ptr<Counter, CounterFree>;
+
+int main() {
+    std::cout << shapes_area({3, 4}) << "\n";
+
+    CounterPtr counter(shapes_counter_new());
+    std::string_view name = "ada";
+    shapes_counter_add(counter.get(), (uint8_t *)name.data(), name.size());
+    std::cout << shapes_counter_count(counter.get()) << "\n";
+}
+```
+
+```bash
+c++ -std=c++17 host.cpp libcounter.a -o host
+./host
+```
+
+```text
+12
+1
+```
+
+`unique_ptr` with its own deleter frees the object at the right time, through the library that made it.
+
+## Rules
+
+- `Counter` is an incomplete type in C++. You can hold a pointer to it; `sizeof` and `delete` do not work, which is the point.
+- Do not write `delete counter` in C++. The object belongs to the heap of xlang.
+- A panic of xlang is not a C++ exception. `catch (...)` does not catch it. Use `try` in the exported function and return a number.
+- To hand over a `std::string`, give `data()` and `size()`. `fromParts` makes a view of it, `String(...)` a copy that may stay.
+
+## Related
+
+[Calling C++](/guides/cpp/), [Calling xlang from C](/guides/c/from-c/)

@@ -19,7 +19,7 @@ export default defineConfig({
     tailwindcss(),
     tanstackStart({
       router: { basepath: BASE },
-      prerender: { enabled: true, crawlLinks: false, concurrency: 8 },
+      prerender: { enabled: true, crawlLinks: false, concurrency: 8, retryCount: 5, retryDelay: 1000 },
       pages: [...pages.map((p) => ({ path: p.url })), { path: "/404/" }],
     }),
     react(),

@@ -1,0 +1,184 @@
+---
+title: Calling Rust
+description: Use a Rust crate from xlang - a staticlib with extern "C" functions, structs by value, a boxed object, errors and panics.
+---
+
+Rust and xlang meet in the C convention. Rust marks functions with `extern "C"` and `#[unsafe(no_mangle)]` and builds a static library; xlang declares the same functions and links the file.
+
+## The Rust side
+
+`Cargo.toml`:
+
+```toml
+[package]
+name = "mathlib"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["staticlib"]
+```
+
+`src/lib.rs`:
+
+```rust
+use std::collections::HashMap;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_middle(a: Point, b: Point) -> Point {
+    Point { x: (a.x + b.x) / 2.0, y: (a.y + b.y) / 2.0 }
+}
+
+/// # Safety
+/// `text` points at `length` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_count_words(text: *const u8, length: usize) -> usize {
+    let bytes = unsafe { std::slice::from_raw_parts(text, length) };
+    String::from_utf8_lossy(bytes).split_whitespace().count()
+}
+
+pub struct Table {
+    values: HashMap<i32, i32>,
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_table_new() -> *mut Table {
+    Box::into_raw(Box::new(Table { values: HashMap::new() }))
+}
+
+/// # Safety
+/// `table` comes from `rs_table_new` and was not freed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_table_put(table: *mut Table, key: i32, value: i32) -> usize {
+    let table = unsafe { &mut *table };
+    table.values.insert(key, value);
+    table.values.len()
+}
+
+/// # Safety
+/// `table` comes from `rs_table_new` and is not used after this.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_table_free(table: *mut Table) {
+    drop(unsafe { Box::from_raw(table) });
+}
+
+/// 0 when it worked, 1 when the text is no number, 2 after a panic.
+/// # Safety
+/// `text` points at `length` bytes, `out` at an `i64`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_parse(text: *const u8, length: usize, out: *mut i64) -> i32 {
+    let result = std::panic::catch_unwind(|| {
+        let bytes = unsafe { std::slice::from_raw_parts(text, length) };
+        std::str::from_utf8(bytes).ok()?.trim().parse::<i64>().ok()
+    });
+    match result {
+        Ok(Some(n)) => {
+            unsafe { *out = n };
+            0
+        }
+        Ok(None) => 1,
+        Err(_) => 2,
+    }
+}
+```
+
+## The xlang side
+
+`main.xl`:
+
+```xlang module warns
+from "std" import Option, println
+
+@repr(c) struct Point { x: f64, y: f64 }
+
+/// The Rust object. Only its address is used.
+struct RustTable { opaque: u8 }
+
+declare fn rs_middle(a: Point, b: Point) -> Point
+declare fn rs_count_words(text: *u8, length: usize) -> usize
+declare fn rs_table_new() -> *RustTable
+declare fn rs_table_put(table: *RustTable, key: i32, value: i32) -> usize
+declare fn rs_table_free(table: *RustTable)
+declare fn rs_parse(text: *u8, length: usize, out: *i64) -> i32
+
+/// Owns the box of Rust and gives it back when it is dropped.
+class Table {
+    raw: *RustTable
+
+    fn init(self) { self.raw = rs_table_new() }
+    fn drop(self) { if self.raw != nil { rs_table_free(self.raw) } }
+    fn put(self, key: i32, value: i32) -> usize { return rs_table_put(self.raw, key, value) }
+}
+
+fn parse(text: str) -> Option<i64> {
+    local n: i64 = 0
+    return rs_parse(text.ptr, text.len, &n) == 0 ? Option.Some(n) : Option.None
+}
+
+@entry fn main() -> i32 {
+    local m = rs_middle(Point { x: 0.0, y: 0.0 }, Point { x: 4.0, y: 2.0 })
+    println("{} {}", m.x, m.y)
+
+    local text = "to be or not to be"
+    println("{}", rs_count_words(text.ptr, text.len))
+
+    local table = Table()
+    table.put(1, 10)
+    println("{}", table.put(2, 20))
+
+    println("{} {}", parse(" 42 ").unwrap(), parse("4x").isNone())
+    return 0
+}
+```
+
+## Build and run
+
+```bash
+cargo build --release
+xl build main.xl target/release/libmathlib.a --allow W0301 --crt dynamic -o app
+./app
+```
+
+```text
+2.0 1.0
+6
+2
+42 true
+```
+
+The standard library of Rust needs the C library, therefore `--crt dynamic`. This was run on macOS. On Linux, build both on Linux.
+
+## Types
+
+| Rust | xlang |
+| --- | --- |
+| `i32`, `u8`, `usize`, `f64`, `bool` | the same names |
+| `*const T`, `*mut T` | `*T` |
+| `&T`, `&mut T` in an `extern "C"` function | `*T`, never `nil` |
+| `Option<&T>`, `Option<Box<T>>` | `*T`, `nil` for `None` |
+| `Box<T>` | a pointer from `Box::into_raw`; give it back to `Box::from_raw` |
+| `#[repr(C)] struct` | `@repr(c) struct` |
+| `#[repr(i32)] enum` | `enum T: i32` |
+| `&str`, `&[T]` | `*u8` or `*T`, and `usize` |
+| `String`, `Vec<T>`, `Result`, an enum with data | none: take them apart in the `extern "C"` function |
+| `extern "C" fn(i32) -> i32` | `fn(c)(i32) -> i32` |
+
+Names are the same in both languages for numbers, but the memory of `str`, `String`, `Vec`, `Option` and `Result` is not. Never give one of those across, although both sides have a type with that name.
+
+## Rules
+
+- A panic of Rust must not leave an `extern "C"` function: Rust ends the program. `catch_unwind` turns it into a number.
+- What `Box::into_raw` gave out goes back to Rust. `delete` in xlang would give it to another heap.
+- The borrow checker ends at the border. Do not free an object while Rust still has a reference to it.
+- Link one Rust static library into a program. Two would both bring the standard library of Rust. Put the crates into one `staticlib`.
+
+## Related
+
+[Calling xlang from Rust](/guides/rust/from-rust/), [From Rust](/guides/from/rust/), [Calling C](/guides/c/)

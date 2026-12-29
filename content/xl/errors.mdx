@@ -12,6 +12,7 @@ description: The codes that xl itself reports, and what to do.
 | `E0741` | a package is not installed, or its files are not those of the lock | `xl pkg install` |
 | `E0742` | a version is not written as one, or `latest` or `branch` stands in a package for others | `v1.2.0`, or a full commit hash |
 | `E0743` | two packages need different versions of a third | `xl pkg add PACKAGE@VERSION` |
+| `E0743` | one short name means two repositories in the build, or hides a module | write the repository in place of the short name |
 | `E0744` | git failed, there is no release, or a tag moved to another commit | read what git says; ask the author about a moved tag |
 | `E0745` | the package index or the documentation did not answer, or does not know the name | check the network; name the repository |
 | `E0746` | the package index has another commit for this version, or the short name went to another package lately | do not install a version whose commit differs; `--yes` when you want the new package of a name |

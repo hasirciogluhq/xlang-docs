@@ -1,0 +1,134 @@
+---
+title: Calling xlang from Rust
+description: Link an xlang library into a Rust program with build.rs, extern "C" declarations and a wrapper with Drop.
+---
+
+## The library
+
+`shapes.xl`:
+
+```xlang module
+from "std" import fromParts, String, Vec
+
+@repr(c) export struct Size { width: f64, height: f64 }
+
+export(c) fn shapes_area(s: Size) -> f64 { return s.width * s.height }
+
+/// Sorts `count` numbers in place.
+export(c) fn shapes_sort(values: *i32, count: usize) {
+    local v = Vec<i32>()
+    for i in 0..count { v.push(values[i]) }
+    v.sort()
+    for i in 0..count { values[i] = *v.get(i) }
+}
+
+export class Counter { names: Vec<String> }
+
+export(c) fn shapes_counter_new() -> *Counter { return new Counter() }
+
+export(c) fn shapes_counter_add(c: *Counter, name: *u8, length: usize) {
+    c.names.push(String(fromParts(name, length)))
+}
+
+export(c) fn shapes_counter_count(c: *Counter) -> usize { return c.names.length() }
+
+export(c) fn shapes_counter_free(c: *Counter) { delete c }
+```
+
+```bash
+xl build shapes.xl --emit static -o native/libshapes.a
+```
+
+## build.rs
+
+Tells Cargo which library to link and where it is:
+
+```rust
+fn main() {
+    println!("cargo:rustc-link-search=native=native");
+    println!("cargo:rustc-link-lib=static=shapes");
+    println!("cargo:rerun-if-changed=native/libshapes.a");
+}
+```
+
+## src/main.rs
+
+```rust
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Size {
+    width: f64,
+    height: f64,
+}
+
+/// The xlang object. Only its address is used.
+#[repr(C)]
+struct RawCounter {
+    _private: [u8; 0],
+}
+
+unsafe extern "C" {
+    fn shapes_area(s: Size) -> f64;
+    fn shapes_sort(values: *mut i32, count: usize);
+    fn shapes_counter_new() -> *mut RawCounter;
+    fn shapes_counter_add(c: *mut RawCounter, name: *const u8, length: usize);
+    fn shapes_counter_count(c: *mut RawCounter) -> usize;
+    fn shapes_counter_free(c: *mut RawCounter);
+}
+
+struct Counter(*mut RawCounter);
+
+impl Counter {
+    fn new() -> Self {
+        Counter(unsafe { shapes_counter_new() })
+    }
+    fn add(&mut self, name: &str) {
+        unsafe { shapes_counter_add(self.0, name.as_ptr(), name.len()) }
+    }
+    fn count(&self) -> usize {
+        unsafe { shapes_counter_count(self.0) }
+    }
+}
+
+impl Drop for Counter {
+    fn drop(&mut self) {
+        unsafe { shapes_counter_free(self.0) }
+    }
+}
+
+fn main() {
+    println!("{}", unsafe { shapes_area(Size { width: 3.0, height: 4.0 }) });
+
+    let mut values = [3, 1, 2];
+    unsafe { shapes_sort(values.as_mut_ptr(), values.len()) };
+    println!("{values:?}");
+
+    let mut counter = Counter::new();
+    counter.add("ada");
+    counter.add("bob");
+    println!("{}", counter.count());
+}
+```
+
+```bash
+cargo run
+```
+
+```text
+12
+[1, 2, 3]
+2
+```
+
+This was run on macOS.
+
+## Rules
+
+- The declarations in `unsafe extern "C"` are not checked against the library. `xl build shapes.xl --emit header -o shapes.h` writes a C header; `bindgen` can make the Rust declarations from it.
+- `Drop` calls the library's own free function. `Box::from_raw` on a pointer of xlang is wrong: it is another heap.
+- A panic of xlang is not a panic of Rust, and `catch_unwind` does not see it. Use `try` in the exported function and return a number.
+- A `RawCounter` is neither `Send` nor `Sync`, because it is behind a raw pointer. Say so by hand only when the xlang code locks.
+
+## Related
+
+[Calling Rust](/guides/rust/), [Calling xlang from C](/guides/c/from-c/)

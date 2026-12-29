@@ -1,0 +1,159 @@
+---
+title: Calling C++
+description: Use a C++ class from xlang through a few extern "C" functions, with exceptions caught and the object freed by a class of xlang.
+---
+
+xlang and C++ meet in C. The names, templates, exceptions and `std::` types of C++ have no form outside of it, so you write a small file of `extern "C"` functions around the class. On the xlang side a class makes it feel native again.
+
+```text
+C++ class  ->  extern "C" functions  ->  declare fn  ->  xlang class
+```
+
+## The C++ side
+
+`engine.cpp`:
+
+```cpp
+#include <cstdint>
+#include <map>
+#include <stdexcept>
+#include <string>
+
+class Scores {
+public:
+    void add(const std::string &name, int points) {
+        if (points < 0) throw std::invalid_argument("negative");
+        scores_[name] += points;
+    }
+    int of(const std::string &name) const {
+        auto it = scores_.find(name);
+        return it == scores_.end() ? 0 : it->second;
+    }
+
+private:
+    std::map<std::string, int> scores_;
+};
+
+// The door to xlang: C functions, a pointer nobody looks into, and no exception gets out.
+extern "C" {
+Scores *scores_new() { return new Scores(); }
+void scores_free(Scores *s) { delete s; }
+
+int32_t scores_add(Scores *s, const char *name, size_t length, int32_t points) {
+    try {
+        s->add(std::string(name, length), points);
+        return 0;
+    } catch (const std::exception &) {
+        return 1;
+    }
+}
+
+int32_t scores_of(const Scores *s, const char *name, size_t length) { return s->of(std::string(name, length)); }
+}
+```
+
+## The xlang side
+
+`main.xl`:
+
+```xlang module warns
+from "std" import println
+
+/// The C++ object. Only its address is used.
+struct CppScores { opaque: u8 }
+
+declare fn scores_new() -> *CppScores
+declare fn scores_free(s: *CppScores)
+declare fn scores_add(s: *CppScores, name: *u8, length: usize, points: i32) -> i32
+declare fn scores_of(s: *CppScores, name: *u8, length: usize) -> i32
+
+/// Owns the C++ object and deletes it when it is dropped.
+class Scores {
+    raw: *CppScores
+
+    fn init(self) { self.raw = scores_new() }
+    fn drop(self) { if self.raw != nil { scores_free(self.raw) } }
+
+    /// False when C++ refused the points.
+    fn add(self, name: str, points: i32) -> bool { return scores_add(self.raw, name.ptr, name.len, points) == 0 }
+    fn of(self, name: str) -> i32 { return scores_of(self.raw, name.ptr, name.len) }
+}
+
+@entry fn main() -> i32 {
+    local scores = Scores()
+    scores.add("ada", 5)
+    scores.add("ada", 7)
+    println("{} {}", scores.of("ada"), scores.add("bob", -1))
+    return 0
+}
+```
+
+## Build and run
+
+```bash
+c++ -std=c++17 -c engine.cpp -o engine.o
+xl build main.xl engine.o --allow W0301 --crt dynamic -o app
+./app
+```
+
+```text
+12 false
+```
+
+| System | Options | Note |
+| --- | --- | --- |
+| macOS | `--crt dynamic` | loads the C++ library of the system |
+| Linux | `--crt dynamic --link-arg -lstdc++` | build on Linux, with `g++` or `clang++` installed |
+| Windows | `--crt dynamic` or `--crt static`, with `--sysroot` | compile with `cl` or `clang-cl`; [`xl sysroot install`](/xl/sysroot/) fetches Microsoft's libraries |
+
+## What goes through the door
+
+| C++ | Through `extern "C"` as |
+| --- | --- |
+| `T *`, `T &` | a pointer; `*CppT` in xlang |
+| `std::string`, `std::string_view` | `const char *` and `size_t` |
+| `std::vector<T>` | `const T *` and `size_t` |
+| `std::unique_ptr<T>` | a pointer, and a function that deletes it |
+| a method | a function with the object first |
+| an overload, a template | one function with its own name for each use |
+| an exception | a number, with the text in an out buffer |
+| a lambda, `std::function` | a function pointer and a `void *` for its state |
+
+## A callback into xlang
+
+C++ gets a function pointer and a context:
+
+```cpp
+extern "C" void scores_each(const Scores *s, void (*visit)(const char *name, size_t length, int32_t points, void *context), void *context);
+```
+
+```xlang module warns
+from "std" import fromParts, println
+
+struct CppScores { opaque: u8 }
+
+declare fn scores_each(s: *CppScores, visit: fn(c)(*u8, usize, i32, *void), context: *void)
+
+export(c) fn show(name: *u8, length: usize, points: i32, context: *void) {
+    println("{} {}", fromParts(name, length), points)
+    *(context as *i32) += 1
+}
+
+/// Prints every score and returns how many there are.
+export fn showAll(s: *CppScores) -> i32 {
+    local count = 0
+    scores_each(s, show, &count as *void)
+    return count
+}
+```
+
+## Rules
+
+- No exception may leave an `extern "C"` function, and no panic may leave an `export(c)` function. Each side catches its own.
+- `new` of C++ goes with `delete` of C++. Give the object back through a function of the C++ file.
+- Do not describe a C++ class with virtual methods or `std::` members as an xlang struct: the layout belongs to the C++ compiler.
+- Static constructors of the C++ file run before `@entry`.
+
+## Related
+
+[Calling xlang from C++](/guides/cpp/from-cpp/), [Calling C](/guides/c/), [The linker](/compiler/linker/)

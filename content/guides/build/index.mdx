@@ -1,0 +1,83 @@
+---
+title: What can I build
+description: What xlang is used for, with the packages, the commands and the page to start from for each kind of program.
+---
+
+xlang compiles to machine code, has no garbage collector and needs no runtime. One language therefore covers a command-line tool, a web server, a library for another language, a driver and a kernel.
+
+Find your kind of program, then open the page in the last column.
+
+## Programs
+
+| Build | With | Start here |
+| --- | --- | --- |
+| A command-line tool | standard library | [Command-line tool](/guides/recipes/command-line-tool/) |
+| A script that reads files, JSON or CSV | standard library | [Files](/std/files/), [JSON](/std/json/), [CSV](/guides/recipes/parse-csv/) |
+| A program that uses all cores | `std/thread` | [Threads](/std/threads/), [Parallel sum](/guides/recipes/parallel-sum/) |
+| A window with graphics | `xl-window` | [Window](/packages/window/) |
+
+```bash
+xl new hello && cd hello && xl run
+```
+
+## Network
+
+| Build | With | Start here |
+| --- | --- | --- |
+| A web site or a JSON API | `xl-web` | [Web](/packages/web/) |
+| An HTTP server without a framework | `xl-http` | [HTTP](/packages/http/) |
+| A client that calls an API | `xl-fetch` | [Fetch](/packages/fetch/) |
+| A chat or live updates | `xl-ws` | [WebSocket](/packages/websocket/) |
+| A server with its own protocol | `std/net`, `xl-fiber` | [TCP server](/guides/recipes/tcp-server/), [Async](/packages/async/) |
+| A program with a database | `xl-postgres` | [Postgres](/packages/postgres/) |
+
+## Libraries for others
+
+| Build | Command | Start here |
+| --- | --- | --- |
+| A package for xlang | `xl new NAME lib` | [Publish a package](/registry/publish/) |
+| A library for C or C++ | `xl build lib.xl --emit static`, `--emit header` | [From C](/guides/c/from-c/), [From C++](/guides/cpp/from-cpp/) |
+| A library for Rust | `xl build lib.xl --emit static` | [From Rust](/guides/rust/from-rust/) |
+| A plugin that a program loads | `xl build plugin.xl --emit shared` | [Dynamic loading](/packages/dynamic-loading/this-program/) |
+| A DLL that goes into another process | `xl build plugin.xl --emit shared` | [Another process](/packages/dynamic-loading/other-process/) |
+
+You can also use what exists: [C](/guides/c/), [C++](/guides/cpp/) and [Rust](/guides/rust/) libraries link into an xlang program.
+
+## Without an operating system
+
+| Build | Target | Start here |
+| --- | --- | --- |
+| A kernel for a PC or arm64 | `x86_64-unknown-none`, `aarch64-unknown-none` | [Bare metal](/guides/bare-metal/) |
+| Firmware for an STM32 or another Cortex-M | `thumbv7m-none-eabi`, `thumbv7em-none-eabihf` | [Cortex-M](/guides/cortex-m/) |
+| A Windows kernel driver | `x86_64-pc-windows-msvc`, `--emit driver` | [Windows drivers](/guides/windows-drivers/) |
+
+## Tools for code
+
+| Build | With | Start here |
+| --- | --- | --- |
+| Code that writes code | macros, `@attribute fn` | [Macros](/language/macros/), [Attribute functions](/language/attribute-functions/) |
+| Code that is proved for every input | contracts, `xlc --verify` | [Contracts](/language/contracts/), [Verify](/compiler/verify/) |
+| An AI agent that writes xlang | `xl mcp` | [xl mcp](/xl/mcp/) |
+
+## Where it runs
+
+| System | CPUs |
+| --- | --- |
+| macOS | arm64, x86-64 |
+| Linux | arm64, x86-64, armv7, i686 |
+| Windows | arm64, x86-64, i686 |
+| None | x86-64, arm64, Cortex-M3, M4 and M7 |
+
+Each of these can be built from macOS, Linux or Windows: `xl build app.xl --target x86_64-pc-windows-msvc`. A Linux program that links the C library is the exception; build it on Linux.
+
+## What it is not for
+
+| Wish | State |
+| --- | --- |
+| A program for iOS, Android or the browser | there is no such target |
+| A Linux kernel module, a macOS kernel extension | the compiler does not build those formats |
+| A language that will not change | before version 1 a release may change the language |
+
+## Next
+
+[Install](/start/install/), [Recipes](/guides/recipes/), [From another language](/guides/from/)

@@ -1,0 +1,143 @@
+---
+title: Calling xlang from C
+description: Build a static or shared library in xlang, let the compiler write its C header, and use it from a C program.
+---
+
+`export(c)` gives a function its plain name and the calling convention of C. The compiler writes the header, so the C side has nothing to type by hand.
+
+## The library
+
+`shapes.xl`:
+
+```xlang module
+from "std" import fromParts, String, Vec
+
+@repr(c) export struct Size { width: f64, height: f64 }
+
+/// The area of a rectangle.
+export(c) fn shapes_area(s: Size) -> f64 { return s.width * s.height }
+
+/// Sorts `count` numbers in place.
+export(c) fn shapes_sort(values: *i32, count: usize) {
+    local v = Vec<i32>()
+    for i in 0..count { v.push(values[i]) }
+    v.sort()
+    for i in 0..count { values[i] = *v.get(i) }
+}
+
+/// C only holds a pointer to it and never sees the fields.
+export class Counter { names: Vec<String> }
+
+/// Makes a counter. Give it back with `shapes_counter_free`.
+export(c) fn shapes_counter_new() -> *Counter { return new Counter() }
+
+export(c) fn shapes_counter_add(c: *Counter, name: *u8, length: usize) {
+    c.names.push(String(fromParts(name, length)))
+}
+
+export(c) fn shapes_counter_count(c: *Counter) -> usize { return c.names.length() }
+
+export(c) fn shapes_counter_free(c: *Counter) { delete c }
+```
+
+```bash
+xl build shapes.xl --emit static -o libshapes.a
+xl build shapes.xl --emit header -o shapes.h
+```
+
+## The header
+
+The compiler wrote this. The middle part:
+
+```c
+typedef struct Size Size;
+struct Size {
+    double width;
+    double height;
+};
+XL_ASSERT(sizeof(struct Size) == 16, "layout of Size");
+
+typedef struct Counter Counter;
+double shapes_area(struct Size s);
+void shapes_sort(int32_t *values, uintptr_t count);
+struct Counter *shapes_counter_new(void);
+void shapes_counter_add(struct Counter *c, uint8_t *name, uintptr_t length);
+uintptr_t shapes_counter_count(struct Counter *c);
+void shapes_counter_free(struct Counter *c);
+```
+
+- It holds what your program exports, not what the standard library does.
+- A `@repr(c)` struct is written out. Its size is checked when the C file is compiled.
+- A type without `@repr(c)` is only named, as `Counter`. C can hold a pointer to it and nothing else.
+- C and C++ both take it.
+
+## The C program
+
+`main.c`:
+
+```c
+#include <stdio.h>
+#include "shapes.h"
+
+int main(void) {
+    Size s = { 3, 4 };
+    printf("%g\n", shapes_area(s));
+
+    int32_t values[] = { 3, 1, 2 };
+    shapes_sort(values, 3);
+    printf("%d %d %d\n", values[0], values[1], values[2]);
+
+    Counter *c = shapes_counter_new();
+    shapes_counter_add(c, (uint8_t *)"ada", 3);
+    printf("%zu\n", (size_t)shapes_counter_count(c));
+    shapes_counter_free(c);
+    return 0;
+}
+```
+
+```bash
+cc main.c libshapes.a -o app
+./app
+```
+
+```text
+12
+1 2 3
+1
+```
+
+## Static or shared
+
+| | Static | Shared |
+| --- | --- | --- |
+| Command | `--emit static -o libshapes.a` | `--emit shared -o libshapes.so` |
+| macOS, Windows | `libshapes.a`, `shapes.lib` | `libshapes.dylib`, `shapes.dll` with `shapes.lib` |
+| Link | `cc main.c libshapes.a` | `cc main.c libshapes.so` |
+| Runs without the file | yes | no |
+
+## Rules
+
+- The library brings the heap and the panic of the standard library. C calls no start function.
+- `export(c)` functions have no overloads and no type parameters, and take only types that C knows: numbers, `bool`, pointers, `@repr(c)` structs, enums with a number type, `fn(c)(...)`.
+- Give texts and lists as an address and a length.
+- Return errors as a number, or through an out pointer. A `Result` has no form in C.
+- Whatever `new` made is freed by a function of the library that calls `delete`, never by `free`.
+- A panic ends the program. To keep C alive, catch it in the exported function:
+
+```xlang module
+export fn risky(n: i32) -> i32 { return 100 / n }
+
+/// 0 when it worked, 1 after a panic.
+export(c) fn divide(n: i32, out: *i32) -> i32 {
+    try {
+        *out = risky(n)
+        return 0
+    } catch message {
+        return 1
+    }
+}
+```
+
+## Related
+
+[Calling C](/guides/c/), [Outputs](/compiler/outputs/), [Layout](/language/layout/)
