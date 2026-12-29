@@ -1,0 +1,54 @@
+---
+title: Known limitations
+description: What xlc 1.0.0-rc.32 cannot do yet or does not check, each tried with that version.
+---
+
+xlang is before version 1.0: forms may still change, and there is no promise that old code compiles. This list holds what surprises people. What xlang leaves out on purpose is in [What xlang does not have](/language/not-in-xlang/).
+
+## Not checked
+
+- **Use of `nil` or freed memory.** The program stops, or worse. A [proof](/compiler/verify/) can exclude it.
+- **A view that a method returned.** `text.asStr()` and `list.asSlice()` are not followed: the owner must live longer, and must not grow.
+- **Pointers kept by a function.** `list.push(&x)` compiles although `x` ends earlier.
+- **A wrong `declare`.** The types of an external function are taken as written.
+- **Overflow** wraps silently, except in a proof.
+- **Two threads on one variable** without an atomic or a lock.
+
+## Language
+
+| | Instead |
+| --- | --- |
+| A closure that uses variables around it cannot be stored in a field or returned (`E0773`) | a struct with the values and a method, or an interface |
+| `Option.map` and `Result.map` take functions that capture nothing (`E0773`) | `switch` |
+| `local ((a, b), c) = t` and `for (a, b) in list` do not exist | take the parts one after the other |
+| Virtual methods cannot be overloaded (`E0405`) | another name |
+| A method is no value: `local f = p.method` (`E0706`) | a closure around the call |
+| Integers of 128 bits do not exist | `BigInt` of [`std/math`](/std/reference/math/) |
+| No constants as type parameters: `Matrix<3, 3>` | a type per size, or a `Vec` |
+| A `==` for an enum with values must be written (`E0709`) | `fn ==` |
+| Integers are no keys of a `HashMap` | `I32Key`, `I64Key`, `U64Key` |
+| `format` and `println` do not run at compile time (`E0782`) | `Source` of `std/meta` |
+| Another file cannot call an exported alias, `export fn b = a` (`E0727`, a mistake of the compiler) | export the function itself, or write a function that calls it |
+| Macro arguments cannot be turned into text by a `macro` | a `@macro fn`, which gets the text |
+
+## Targets
+
+- A program linked with `--crt dynamic` for Linux can be built on Linux only: the files of its C library are needed.
+- Thread-local globals do not exist on 32-bit targets.
+- Assembly blocks know the usual instructions of each CPU, not all of them. `.byte` writes others.
+- Cortex-M: `f64` and 64-bit atomics are refused.
+- A panic cannot pass through a frame of C or C++, except on 64-bit Windows. Catch it before.
+- Drivers: x86-64 and arm64, no KMDF.
+- WebAssembly and RISC-V are not targets.
+
+## Libraries
+
+- An object or static library contains the parts of the standard library it uses. Two of them in one program collide.
+- C++ classes, templates and exceptions are not understood. Write `extern "C"` functions: see [C++](/guides/cpp/).
+
+## Tools
+
+- Builds with `-O2` and `-O3` compile everything every time.
+- The language server and the editor extensions are younger than the compiler. `xl check` decides.
+
+Something else? [Report it](https://github.com/hasirciogluhq/xlc/issues) with the smallest program that shows it and the output of `xl version` and `xlc --version`.

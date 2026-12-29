@@ -1,0 +1,37 @@
+---
+title: Output for programs
+description: Errors, progress and a record of the build as JSON, for scripts, CI and AI agents.
+---
+
+## Errors as JSON
+
+```sh
+xl check main.xl --diag-format json
+```
+
+Each message is an object: `code`, `severity`, `message`, `labels` with `file`, `line`, `column`, `endLine`, `endColumn` and `text`, then `notes`, `reason` and `fix`. Lines and columns begin at 1; columns count bytes.
+
+## For an AI agent
+
+Text is enough, and shorter:
+
+```sh
+xl check main.xl --context 0 --color never
+```
+
+- One message begins with `error[CODE]:`, the next line has the place, and the marked line has the advice after `<=======`.
+- `xlc --explain CODE` gives the background. The same text and examples are at `/compiler/errors/CODE.md` of this site.
+- `xl check` is the fastest way to see whether code is right. It writes nothing.
+- `xl build --verify` and `xl test` say whether it does the right thing.
+
+## Progress
+
+`--progress json` writes one event per line to stderr: the stages, the files and the messages. `--progress text` writes the same for people, and `xl` uses it.
+
+## A record of the build
+
+`--log=build.json` writes the version, the options, every stage with its start and its time, the passes and the result. `--diag-log messages.json` writes every message, also those an `--allow` hides.
+
+## Exit codes
+
+`0` done, `1` the program has errors, `2` the command line is wrong. `xl run` gives the exit code of the program.

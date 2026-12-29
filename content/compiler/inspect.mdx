@@ -1,0 +1,43 @@
+---
+title: Looking inside
+description: Print the generated source, the layout of types, the control-flow graph and the time of each stage.
+---
+
+| Question | Command |
+| --- | --- |
+| What did a macro or a derive write? | `xl build main.xl --dump-expanded` |
+| Where do the fields of a type lie? | `xl build main.xl --dump-layout=Header` |
+| What did the optimizer make of my function? | `xl build main.xl -O3 --dump-mir=opt` |
+| What did one pass do? | `xl build main.xl -O3 --dump-mir=inline` |
+| What does the compiler know about types? | `xl build main.xl --dump-hir` |
+| Which names does `#if` know? | `xl build main.xl --print-cfg` |
+| Where does the build spend its time? | `xl build main.xl --time-passes` |
+| What does the machine code look like? | `xl build main.xl -O3 --emit obj -o a.o`, then `objdump -d a.o` |
+
+These commands print and write no program, except `--time-passes`.
+
+## The stages
+
+| Stage | Form | Dump |
+| --- | --- | --- |
+| syntax | a tree as it is written | `--dump-ast` |
+| HIR | types known, generics filled in, drops and overloads written out | `--dump-hir` |
+| MIR | blocks and jumps, one simple step per line | `--dump-mir` |
+| machine code | | an object file |
+
+## The passes
+
+`--time-passes` lists them with their names, and `--dump-mir=NAME` prints the program after the last run of one. Some of them:
+
+| Pass | Does |
+| --- | --- |
+| `const-prop` | computes what is known |
+| `copy-prop` `dead-stores` `dead-locals` | remove copies and what nobody reads |
+| `inline` | puts functions in place of their calls |
+| `sroa` | splits structs into single values |
+| `gvn` | computes the same thing once |
+| `bce` | removes index tests that cannot fail |
+| `licm` | moves work out of loops |
+| `vectorize` `slp` | several elements in one step |
+
+`--verify-mir` checks the program after every pass. It is there for work on the compiler.

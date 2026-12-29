@@ -1,0 +1,46 @@
+---
+title: Optimization
+description: What the levels -O0 to -O3 do, which one to take, and how to help the optimizer.
+---
+
+| Level | For | What it does |
+| --- | --- | --- |
+| `-O0` | work: the fastest build | removes dead code only; every variable stays in memory, which suits a debugger |
+| `-O1` | | keeps variables in registers, removes repeated work |
+| `-O2` | | puts small functions in place of their calls, moves work out of loops, removes index tests that cannot fail |
+| `-O3` | releases | also uses vectors, unrolls and rewrites loops |
+
+```sh
+xl run main.xl                 # -O0
+xl build main.xl -O3 -o app    # for others
+```
+
+Builds with `-O2` and `-O3` compile everything again; builds below that only [what changed](/compiler/incremental/).
+
+What a program does is the same at every level. If it is not, either it depends on something undefined, such as a freed address, or it is a mistake of the compiler: please [report it](https://github.com/hasirciogluhq/xlc/issues).
+
+## How fast
+
+Over 60 programs on macOS arm64 at `-O3`, measured on 2026-12-28, the geometric mean of the run time is 1.08 times that of Rust, 0.81 of Go, 1.10 of C and 0.98 of C++. Single programs are faster and slower. The compiler builds itself at `-O3` in 1.3 seconds.
+
+## Write code that gets fast
+
+- **Walk with `for x in list`.** It needs no test of the index.
+- **Take a slice once**: `local s = v.asMutSlice()` before a loop that indexes a `Vec`.
+- **Compare lengths before the loop.** After `if a.len != b.len { return }`, `a[i]` and `b[i]` need one test, not two.
+- **Pass large values by address**, `x: *T`. An array and a struct are copied otherwise.
+- **Take a function as `<F: fn(A) -> R>`** and not as `fn(A) -> R`: its body is then put in place.
+- **Reserve**: `Vec.reserve(n)` before pushing many elements.
+- **Prefer static calls.** A call through an interface value or a `virtual` method cannot be put in place.
+- **`u32` or `usize` as an index**: a `usize` needs no conversion.
+- **`@noinline`** on a function that is rarely called keeps its callers small.
+
+## Measure
+
+- `xl build main.xl -O3 --time-passes` prints the time the compiler takes.
+- Profilers find names in programs built with `-O3 -g`: Instruments, `perf`, Windows Performance Analyzer.
+- `xlc main.xl -O3 --dump-mir=opt` prints a function [as the optimizer left it](/compiler/inspect/).
+
+## Leave out tests
+
+`--safety unchecked` removes the tests of indexes. Most are already gone at `-O2`. Measure first: an index outside then reads or writes other memory.

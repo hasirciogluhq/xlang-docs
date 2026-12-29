@@ -1,0 +1,65 @@
+---
+title: The compiler
+description: What xlc is, how it relates to xl, and how to call it with and without xl.
+---
+
+`xlc` turns `.xl` files into machine code. It is one program without parts to install beside it: its code generators, its assemblers and its linker are its own, written in xlang. No C compiler, no LLVM and no system linker runs.
+
+`xlc` does not run programs, fetch packages or know where the standard library is. [`xl`](/xl/) does that and calls `xlc`.
+
+<Cards>
+  <Card title="Options" href="/compiler/options/" icon="list">Every option of xlc</Card>
+  <Card title="Targets" href="/compiler/targets/" icon="globe">Systems and CPUs, and how to build for another one</Card>
+  <Card title="Optimization" href="/compiler/optimization/" icon="lightning">What -O0 to -O3 do</Card>
+  <Card title="Error codes" href="/compiler/errors/" icon="warning">A page for each message</Card>
+  <Card title="Proofs" href="/compiler/verify/" icon="shield">Show that no input breaks a function</Card>
+  <Card title="Limitations" href="/compiler/limitations/" icon="info">What does not work yet</Card>
+</Cards>
+
+## Through xl
+
+This is the usual way. `xl build`, `xl run`, `xl check` and `xl test` find the compiler, the standard library and the packages, and hand every option they do not know to `xlc`.
+
+```sh
+xl build main.xl -O3 -o app
+xl build main.xl --target x86_64-pc-windows-msvc -O2 -o app.exe
+xl check main.xl
+```
+
+`XL_VERBOSE=1 xl build main.xl` prints the command line of `xlc`.
+
+## Without xl
+
+```sh
+xlc main.xl -M std=$HOME/.xlang/std/v2.3.4 --import std -DfeatureDefaultAllocator=true -O3 -o app
+```
+
+| Option | Why |
+| --- | --- |
+| `-M std=DIR` | `"std"` in an import means this folder |
+| `--import std` | loads the standard library also when no file imports it, so that `panic`, `new` and `delete` have their [functions](/language/roles/) |
+| `-DfeatureDefaultAllocator=true` | the standard library provides the memory for `new` |
+
+A package is another `-M`: `-M github.com/user/repo=DIR`. Without all three options a program has no standard library, as firmware has none.
+
+`xl lc install` puts `xlc` in `~/.xlang/xlc/TAG/`. The archives are also on the [release page](https://github.com/hasirciogluhq/xlc/releases).
+
+## From source to program
+
+| Step | What happens |
+| --- | --- |
+| Read | tokens, `#if`, macros, syntax |
+| Check | names, types, moves, drops, compile-time calls, attribute functions |
+| Optimize | the passes of [`-O1` to `-O3`](/compiler/optimization/) |
+| Generate | machine code of the target |
+| Link | an executable, a library or an object |
+
+The same input and options give the same bytes, on every machine and with any number of threads.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | done; there may be warnings |
+| 1 | the program has errors |
+| 2 | the command line is wrong |

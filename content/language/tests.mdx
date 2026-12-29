@@ -29,7 +29,9 @@ fn add(a: i32, b: i32) -> i32 { return a + b }
 ```
 
 ```sh
-xl test add.xl
+xl build add.xl --test -o add-tests     # one file
+./add-tests
+xl test                                 # in a project: all tests
 ```
 
 ## A real example
@@ -74,7 +76,8 @@ fn isLetterOrDigit(b: u8) -> bool {
 - `assert!` is a macro of `std`. Any import from `"std"` brings it; a file without one writes `from "std" import assert`.
 - It passes when it ends, and fails when it panics: a failed `assert!`, an `unwrap` of nothing, an index outside.
 - A failed test does not stop the others.
-- `xl test` runs every test of the project. `xl test FILE` runs those of one file and the files it imports. `xl test NAME` runs the tests whose name contains `NAME`.
+- `xl test` in a project runs the tests of `main.xl` and `index.xl` and of every file they import. Then it builds and runs each `*.test.xl` file, a program of its own with an `@entry`. `xl test PATTERN` runs only such files, those whose path fits.
+- A file that nothing imports is not found: import it from `main.xl` or `index.xl`.
 - The tests of a file run in the order they are written.
 - Code between `#if test` and `#endif` is compiled for tests only: helpers, imports.
 - Test functions are not compiled into an ordinary build.

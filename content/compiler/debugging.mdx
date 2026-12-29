@@ -1,0 +1,72 @@
+---
+title: Debugging
+description: Reading a panic, stepping through a program with lldb, gdb or Visual Studio, and finding a crash.
+---
+
+## Reading a panic
+
+```xlang exit=134 title="main.xl"
+from "std" import println
+
+fn third(list: []i32) -> i32 { return list[2] }
+
+@entry fn main() -> i32 {
+    local short: [i32; 2] = [1, 2]
+    println("{}", third(short[..]))
+    return 0
+}
+```
+
+```output sample
+panic: slice index out of bounds
+  at third (main.xl:3)
+  at main (main.xl:7)
+```
+
+The first line says what happened, the next ones where: the function, the file and the line, the innermost first. This needs no option. A function that was put in place of its call at `-O2` does not have a line of its own.
+
+## A debugger
+
+Build with `-g`. Without `-O`, every variable can be read.
+
+```sh
+xl build main.xl -g -o app
+lldb ./app            # macOS
+gdb ./app             # Linux
+```
+
+```text
+(lldb) breakpoint set --file main.xl --line 7
+(lldb) run
+(lldb) frame variable
+(lldb) next
+```
+
+| System | Where the information is | Debuggers |
+| --- | --- | --- |
+| macOS | `app.dSYM` beside the program | lldb, Xcode, Instruments |
+| Linux | in the program (DWARF) | gdb, lldb, perf |
+| Windows | `app.pdb` beside the program | Visual Studio, WinDbg |
+
+- `-g1` writes lines only: enough for stacks and profilers, and small.
+- `-g` works with `-O3` too. Some variables are then gone, and lines jump.
+- The `debug` name is true in [`#if`](/language/conditional/) with `-g`.
+- In VS Code, install the extension CodeLLDB and point it to the program.
+
+## A crash without a message
+
+"Segmentation fault" or exit code 139 is a wrong address: `nil`, something freed, or too much recursion. The debugger stops at the line. Usual causes:
+
+| Cause | Look for |
+| --- | --- |
+| `nil` | a pointer used without `!= nil` |
+| a view that lived too long | a `str` from `asStr()` or a slice kept after the owner ended or grew |
+| `delete` twice | two pointers to one object; use `Box` |
+| a wrong `declare` | parameters that differ from the C function |
+| endless recursion | the same function again and again in the stack |
+
+A [`@proof`](/compiler/verify/) of the function finds the first and the last two kinds without running it.
+
+## Catch each panic
+
+`setPanicHook` of [`std/runtime`](/std/reference/runtime/) calls a function of yours before the program ends, for example to write a report.

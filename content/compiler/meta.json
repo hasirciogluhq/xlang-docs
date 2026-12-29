@@ -1,6 +1,10 @@
 {
   "groups": [
-    { "title": "Reference", "pages": ["errors/index"] },
+    { "title": "The compiler", "pages": ["index", "options", "targets"] },
+    { "title": "What it builds", "pages": ["outputs", "linker", "optimization", "incremental"] },
+    { "title": "Finding mistakes", "pages": ["errors/index", "debugging", "verify", "inspect"] },
+    { "title": "For tools", "pages": ["editor-server", "machine-output"] },
+    { "title": "Limits", "pages": ["limitations"] },
     { "title": "Codes", "hidden": true, "pages": ["errors/*"] }
   ]
 }

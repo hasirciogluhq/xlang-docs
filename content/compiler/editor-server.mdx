@@ -1,0 +1,56 @@
+---
+title: The editor server
+description: xlc --serve, the process behind the language server, for authors of editor tools.
+---
+
+`xlc --serve` stays open, reads questions as lines of JSON and answers in lines of JSON. The language server [xl-lsp](https://github.com/hasirciogluhq/xl-lsp) is built on it. If you want xlang in your editor, install that: see [Editors](/start/editors/). This page is for tools of your own.
+
+```sh
+xlc --serve -M std=$HOME/.xlang/std/v2.3.4 --import std -DfeatureDefaultAllocator=true
+```
+
+The options are those of a build. There is no input file: each request names one.
+
+## A conversation
+
+```json
+{"id":1,"request":"open","path":"/p/main.xl","version":1,"text":"@entry fn main() -> i32 { return x }\n"}
+{"id":1,"ok":true}
+{"id":2,"request":"check","path":"/p/main.xl"}
+{"id":2,"path":"/p/main.xl","version":1,"files":[{"path":"/p/main.xl","version":1,"diagnostics":[{"code":"E0706","severity":"error","message":"unknown name `x`"}]}]}
+{"id":3,"request":"shutdown"}
+{"id":3,"ok":true}
+```
+
+## Requests
+
+| `request` | Answers |
+| --- | --- |
+| `open` `change` `close` | the text of a file in the editor, which counts instead of the disk |
+| `check` | the errors and warnings of the program whose root is `path` |
+| `symbol` | what the name at a place is: declaration, type, documentation, where it stands |
+| `complete` | the names that can stand at a place |
+| `cancel` `shutdown` | an answer is not needed; the end |
+
+These are in every release since 1.0.0-rc.32. The next ones are in the source and need a later release; an older compiler answers `unknown-request`:
+
+| `request` | Answers |
+| --- | --- |
+| `signature` | the parameters of the call around a place |
+| `references` `rename` | every use of a name; the edits that rename it |
+| `typeOf` `implementations` `calls` | the type of a thing, who implements it, who calls it |
+| `outline` `names` | the declarations of a file, of the program |
+| `tokens` | what each name is, for colors |
+| `hints` | types that are not written, drops and moves |
+| `imports` `actions` `expand` | sorted imports, fixes, the text of a macro |
+| `runs` `remarks` | tests and entries of a file, what still costs time after `-O3` |
+
+## Rules
+
+- One object per line, UTF-8, on stdin and stdout. stderr is for people.
+- `path` should be absolute. `line` and `column` begin at 1; a column counts bytes.
+- An answer has the `id` of its request. Answers may come in another order.
+- Ignore members you do not know: there will be more.
+- The server never ends because of a wrong file. A failed request gets `"error"`.
+
+The complete protocol, with every member, is in [docs/serve.md](https://github.com/hasirciogluhq/xlc/blob/main/docs/serve.md) of the compiler.

@@ -135,7 +135,7 @@ fn clamp(x: i32, low: i32, high: i32) -> i32
 ```
 
 ```sh
-xlc middle.xl --verify $(xl env --flags)
+xl build middle.xl --verify
 ```
 
 The famous mistake `(a + b) / 2` is found at once: the proof fails and prints values of `a` and `b` whose sum does not fit.

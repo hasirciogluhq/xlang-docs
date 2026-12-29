@@ -1,0 +1,90 @@
+---
+title: Targets
+description: The systems and CPUs xlc builds for, and how to build for one from another machine.
+---
+
+Every `xlc` builds for every target. Nothing else is needed: no cross toolchain, no SDK, no other linker.
+
+```sh
+xl build main.xl --target aarch64-unknown-linux-gnu -O3 -o app-linux-arm64
+xl build main.xl --target x86_64-pc-windows-msvc    -O3 -o app.exe
+xl build main.xl --target x86_64-apple-darwin       -O3 -o app-macos-intel
+```
+
+## With an operating system
+
+| Triple | System | CPU | Result |
+| --- | --- | --- | --- |
+| `aarch64-apple-darwin` | macOS 12 or later | Apple silicon | Mach-O, signed ad hoc |
+| `x86_64-apple-darwin` | macOS 12 or later | Intel | Mach-O |
+| `x86_64-unknown-linux-gnu` | Linux | x86-64 | ELF, static |
+| `aarch64-unknown-linux-gnu` | Linux | arm64 | ELF, static |
+| `armv7-unknown-linux-gnueabihf` | Linux | 32-bit Arm | ELF, static |
+| `i686-unknown-linux-gnu` | Linux | 32-bit x86 | ELF, static |
+| `x86_64-pc-windows-msvc` | Windows | x86-64 | PE |
+| `aarch64-pc-windows-msvc` | Windows | arm64 | PE |
+| `i686-pc-windows-msvc` | Windows | 32-bit x86 | PE |
+
+`arm64` and `aarch64` are the same word here, and so are `x86_64`, `amd64` and `x64`.
+
+A Linux program calls the kernel itself. It needs no C library, so one file runs on every distribution, with glibc, musl or none.
+
+## Without one
+
+| Triple | Machine | Guide |
+| --- | --- | --- |
+| `x86_64-unknown-none` | a kernel or boot program on x86-64 | [Bare metal](/guides/bare-metal/) |
+| `aarch64-unknown-none` | a kernel or firmware on arm64 | [Bare metal](/guides/bare-metal/) |
+| `thumbv7m-none-eabi` | Cortex-M3 | [Cortex-M](/guides/cortex-m/) |
+| `thumbv7em-none-eabi` | Cortex-M4 and M7 without floats | [Cortex-M](/guides/cortex-m/) |
+| `thumbv7em-none-eabihf` | Cortex-M4F and M7 with floats | [Cortex-M](/guides/cortex-m/) |
+
+Windows drivers use the Windows triples with `--emit driver`: [Windows drivers](/guides/windows-drivers/).
+
+## Where the tools themselves run
+
+`xl` and `xlc` are released for macOS (arm64, x86-64), Linux (arm64, x86-64) and Windows (x86-64).
+
+## Code for one target only
+
+```xlang
+from "std" import println
+
+fn name() -> str {
+#if os == "windows"
+    return "Windows"
+#elif os == "macos"
+    return "macOS"
+#elif os == "linux"
+    return "Linux"
+#else
+    return "no system"
+#endif
+}
+
+@entry fn main() -> i32 {
+    println("{}", name().len > 0)
+    return 0
+}
+```
+
+```output
+true
+```
+
+`xlc main.xl --print-cfg --target TRIPLE` prints the names and their values.
+
+## Newer instructions
+
+By default a program runs on every CPU of its kind. `--cpu` allows more:
+
+```sh
+xl build main.xl -O3 --cpu x86-64-v3 -o app       # AVX2: Intel since 2013, AMD since 2017
+xl build main.xl -O3 --cpu neoverse-n1 -o app     # atomic instructions of ARMv8.1
+```
+
+On an older CPU such a program stops with an illegal instruction. [`std/cpu`](/std/reference/cpu/) asks the CPU while the program runs.
+
+## Not there
+
+WebAssembly, RISC-V, Android, iOS, the BSDs, Cortex-M0, M23 and M33.

@@ -1,0 +1,113 @@
+---
+title: Options
+description: Every option of xlc, by what it is for. xl build, run, check and test take them too.
+---
+
+```sh
+xlc [options] main.xl [more objects or libraries] [-o out]
+```
+
+The first `.xl` file is the root of the program. Everything it imports is found through it. A long option takes its value as `--target X` or `--target=X`. Through `xl`, prefer the form with `=`.
+
+## The usual ones
+
+| Option | Meaning |
+| --- | --- |
+| `-o FILE` | the output; else it is beside the input |
+| `-O LEVEL` | [optimization](/compiler/optimization/) `0` to `3`; default `0` |
+| `-g` | [debug information](/compiler/debugging/): `-g1` lines, `-g2` (the same as `-g`) variables too |
+| `--target TRIPLE` | the [system and CPU](/compiler/targets/); default this machine |
+| `--check` | reports errors and writes nothing |
+| `--emit KIND` | [what is written](/compiler/outputs/): `exe`, `obj`, `static`, `shared`, `header`, `driver`, `unit` |
+| `-D NAME[=VALUE]` | a name for [`#if`](/language/conditional/) and the program; `-U NAME` removes one |
+| `--test` | builds the [`@test` functions](/language/tests/) into a test program |
+| `--verify` | [proves](/compiler/verify/) and builds nothing |
+
+## Where modules are
+
+| Option | Meaning |
+| --- | --- |
+| `-M NAME=DIR` | an import of `"NAME"` or `"NAME/x"` is found in `DIR` |
+| `--import SPEC` | loads a module that nothing imports |
+| `--unit NAME=FILE` | reads a module root from a compiled [unit](/compiler/incremental/) |
+| `--own-root NAME` | this root is edited along with the program: compile it file by file |
+| `--edition E`, `--edition NAME=E` | the edition of the language; there is one, `2027-q1-merve` |
+
+## Safety
+
+| Option | Meaning |
+| --- | --- |
+| `--safety checked` | tests indexes; the default |
+| `--safety unchecked` | leaves these tests out. An index outside then does anything |
+| `--contracts check` or `off` | tests [`requires` and `ensures`](/language/contracts/) while running; default `check` |
+| `--backtrace on` or `off` | the table a panic needs to name its functions and lines; default `on` |
+
+## CPU
+
+| Option | Meaning |
+| --- | --- |
+| `--cpu NAME` | the program may use what this CPU has. `x86-64-v3`, `haswell`, `znver1` and later: AVX2 at `-O3`. `armv8.1-a`, `cortex-a76`, `neoverse-n1` and later: atomic instructions. The program does not run on older ones |
+
+## Linking
+
+| Option | Meaning |
+| --- | --- |
+| `--link-arg ARG` | `-LDIR`, `-lNAME`, `-Wl,-rpath,DIR`, a file, or for Windows an option of `link.exe` such as `/stack:N` |
+| `--crt MODE` | links the C library: `none` (default), `dynamic`, and on Windows `static`, `ucrt` |
+| `--sysroot DIR` | Windows: Microsoft's libraries; [`xl sysroot`](/xl/sysroot/) fetches them |
+| `--subsystem NAME` | Windows: `console` (default), `windows` for a program without a console, `native` |
+| `--guard cf` | Windows: control flow guard |
+| `--gs on` or `off` | Windows: a cookie behind local arrays; default `on` |
+| `--integrity-check` | Windows: loaded only with a valid signature |
+| `--kernel` | Windows: this object is for a driver |
+| `--mangle none` | functions keep their plain names |
+
+More about these in [The linker](/compiler/linker/).
+
+## Speed of the build
+
+| Option | Meaning |
+| --- | --- |
+| `--incremental` | compiles only what [changed](/compiler/incremental/); `xl` sets it |
+| `--no-cache` | neither reads nor writes a cache |
+| `--cache-dir DIR` | the cache of the program's own files |
+| `--shared-cache-dir DIR` | the cache of packages, for all programs |
+| `-j N` | threads; default one per CPU. The output does not depend on it |
+
+## Messages
+
+| Option | Meaning |
+| --- | --- |
+| `--explain CODE` | a longer text about a code |
+| `--allow CODE` | no warning `CODE` |
+| `--deny CODE` | the warning `CODE` is an error |
+| `--warn-all`, `--allow-all` | all warnings, none |
+| `--context N` | lines shown around a mark; `--context-errors N` (10), `--context-warnings N` (2) |
+| `--diag-format json` | [messages for a program](/compiler/machine-output/) |
+| `--diag-log FILE` | writes every message to a file; `--diag-log-level all`, `warn` or `error` |
+| `--color auto`, `always`, `never` | colors; `NO_COLOR` turns them off too |
+| `--progress text` or `json` | reports the work on stderr |
+
+## Looking inside
+
+| Option | Prints |
+| --- | --- |
+| `--dump-expanded` | what [macros and attribute functions](/language/macros/) wrote |
+| `--dump-layout [TYPE]` | where fields lie |
+| `--dump-ast` `--dump-hir` `--dump-mir[=PASS]` | the stages [inside the compiler](/compiler/inspect/) |
+| `--time-passes` | the time of each stage |
+| `--log[=FILE]` | a record of the run as JSON |
+| `--print-cfg` | every name that `#if` knows |
+| `--version` `--help` | version, help |
+
+## Proofs
+
+| Option | Meaning |
+| --- | --- |
+| `--unwind N` | rounds of a loop in a proof; default 32 |
+| `--solver-conflicts N` | effort per condition; default 50000 |
+| `--emit smt2` | with `--verify`: writes the open conditions for another solver |
+
+## For editors
+
+`xlc --serve` stays and [answers questions](/compiler/editor-server/) about open files.

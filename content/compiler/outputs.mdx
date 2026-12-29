@@ -1,0 +1,49 @@
+---
+title: Programs, libraries, objects
+description: The kinds of files --emit writes, with a command and a use for each.
+---
+
+```sh
+xl build main.xl -o app                          # a program
+xl build lib.xl --emit static -o libname.a       # a static library
+xl build lib.xl --emit shared -o libname.dylib   # a shared library: .so, .dylib or .dll
+xl build lib.xl --emit obj -o name.o             # an object file
+xl build lib.xl --emit header -o name.h          # the C header of it
+xl build driver.xl --emit driver --target x86_64-pc-windows-msvc -o name.sys
+```
+
+| `--emit` | Needs an `@entry` | Contains |
+| --- | --- | --- |
+| `exe` | yes | what the program reaches |
+| `obj` | no | the program's files and what they reach |
+| `static` | no | that object, and the objects named after the root |
+| `shared` | no | everything, linked; `export(c)` functions can be called |
+| `header` | no | C declarations of the `export(c)` functions and `@repr(c)` types |
+| `driver` | yes | a Windows [kernel-mode driver](/guides/windows-drivers/) |
+| `unit` | no | a package compiled ahead, for [later builds](/compiler/incremental/) |
+
+## A library for C
+
+```xlang module title="counter.xl"
+@repr(c) struct Counter { value: i64 }
+
+export(c) fn counter_add(c: *Counter, by: i64) { c.value += by }
+export(c) fn counter_get(c: *Counter) -> i64 { return c.value }
+```
+
+`--emit header` writes:
+
+```c
+struct Counter { int64_t value; };
+void counter_add(struct Counter *c, int64_t by);
+int64_t counter_get(struct Counter *c);
+```
+
+How C, C++ and Rust use it is in [Working with C](/guides/c/), [C++](/guides/cpp/) and [Rust](/guides/rust/).
+
+## Rules
+
+- A program holds only the functions it can reach. A small program that prints formatted text is about 130 KB at `-O0` on macOS arm64. The table of names for panics is about 17 KB of it; `--backtrace=off` leaves that out.
+- A shared library runs its `@init` functions when it is loaded.
+- An object or a static library made with the standard library contains the parts of it that it uses. Two such files in one program define the same names twice. Give the linker one of them, or build shared libraries.
+- `-o -` writes an object or a header to standard output.

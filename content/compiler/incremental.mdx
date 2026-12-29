@@ -1,0 +1,42 @@
+---
+title: Faster builds
+description: What is kept between builds, where it lies, and compiled packages (units).
+---
+
+`xl build`, `xl run` and `xl test` keep what they compiled. The next build compiles only what changed.
+
+| What | Where | Shared by |
+| --- | --- | --- |
+| the standard library and packages | `~/.xlang/cache/xlc` | all projects |
+| the files of the project | `.xlang/build` in the project | |
+
+- A file is compiled again when it, a file it imports, an option or the compiler changed.
+- With `-O2` and `-O3` everything is compiled: functions are put in place across files.
+- `--no-cache` compiles everything once.
+- What no build used for 30 days is deleted by itself. `xl clean` deletes the cache of the project, `xl clean --global` the shared one.
+- Add `.xlang/` to `.gitignore`; `xl new` does it.
+
+A cached build gives the same program as one without a cache.
+
+## With xlc alone
+
+```sh
+xlc main.xl --incremental --cache-dir .cache/own --shared-cache-dir .cache/shared -M std=DIR ... -o app
+```
+
+## Units
+
+A unit is a package compiled into one file. `--incremental` makes and uses units by itself; this is how to do it by hand:
+
+```sh
+xlc --emit=unit std -M std=$HOME/.xlang/std/v2.3.4 -DfeatureDefaultAllocator=true -o std.xlu
+xlc main.xl --unit std=std.xlu --import std -DfeatureDefaultAllocator=true -o app
+```
+
+- The options that change a program, such as `--target` and `-D`, must be the same for the unit and the program.
+- A unit fits the compiler version that wrote it, and no other. It is a cache, not a form to hand out packages.
+- `--previous old.xlu` reuses the parts of an older unit whose files did not change.
+
+## What takes the time
+
+`--time-passes` prints it. `-j 1` shows how much the threads save.

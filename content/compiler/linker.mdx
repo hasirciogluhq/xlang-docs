@@ -1,0 +1,84 @@
+---
+title: The linker
+description: Using system libraries, C libraries and object files, on each system, with the linker inside xlc.
+---
+
+`xlc` links by itself, for every target on every machine. `ld`, `lld`, `link.exe` and their SDKs are not used.
+
+## System libraries
+
+Name the library where the function is declared:
+
+```xlang norun
+#if os == "macos"
+@library("sqlite3") declare fn sqlite3_libversion() -> *u8
+#endif
+
+@entry fn main() -> i32 { return 0 }
+```
+
+| System | `@library("NAME")` finds |
+| --- | --- |
+| Windows | the DLL. The import table is written directly; no import library is needed |
+| macOS | `System` is the system library. Others: `libNAME` in the `-L` folders, the SDK and `/usr/local/lib`, then the framework `NAME` |
+| Linux | `libNAME.a` in the `-L` folders. With `--crt dynamic` or for a shared library, `libNAME.so` first |
+
+A library whose functions the program does not reach is not linked.
+
+## Files and folders
+
+```sh
+xl build main.xl helper.o vendor/libz.a -o app        # objects and archives after the root
+xl build main.xl --link-arg -L/opt/lib --link-arg -lfoo -o app
+xl build main.xl --link-arg -Wl,-rpath,/opt/lib -o app
+```
+
+| `--link-arg` | Meaning |
+| --- | --- |
+| `-LDIR` | look for libraries in this folder; `/libpath:DIR` on Windows |
+| `-lNAME` | link this library |
+| `-Wl,-rpath,DIR` | look here when the program starts; not on Windows |
+| a path | an object, an archive or a shared library |
+| `-Wl,--image-base=ADDR`, `-Wl,-Tdata=ADDR` | where code and data lie; only without an operating system |
+
+## With the C library
+
+An xlang program does not contain the C library. C code often needs it:
+
+```sh
+xl build main.xl helper.o --crt dynamic -o app
+```
+
+| | `--crt dynamic` | Others |
+| --- | --- | --- |
+| macOS | also loads the C++ library | the C library itself is always there, as part of the system library |
+| Linux | a program with the C library of this machine. Works only on Linux | default: static, without one |
+| Windows | `msvcrt`, as `cl /MD`; needs `--sysroot` | `static` as `cl /MT`, needs `--sysroot`; `ucrt` uses the DLL of the system and needs nothing |
+
+`xl sysroot install` fetches Microsoft's libraries, on any system.
+
+## Windows
+
+- `--subsystem windows` makes a program without a console window.
+- Options of `link.exe` go through `--link-arg`: `/stack:N`, `/heap:N`, `/export:NAME`, `/entry:NAME`, `/section:...`, `/merge:...`, `/opt:ref`, `/release`. An option that is not known is an error.
+- A `.def` file after the root is a list of what a DLL exports. The linker then reports a wrong name in the build. Without a list, Windows reports it when the program starts.
+- `-g` writes a `.pdb` beside the program.
+- A DLL gets its import library, `NAME.lib`, beside it.
+
+## macOS
+
+- Programs are signed ad hoc, which Apple silicon demands. For distribution sign them again with `codesign`.
+- Programs need macOS 12 or later.
+
+## When it fails
+
+| Message | Do this |
+| --- | --- |
+| a warning `W0301`, then an undefined symbol | nothing defines the `declare`d function: add its object, or `@library` |
+| a symbol is defined twice | two objects contain it, often two xlang objects that both hold parts of the standard library |
+| a library is not found | add `--link-arg -LDIR` |
+| the program does not start and names a missing function | the library exists but has no such name: check the spelling |
+
+## Related
+
+[External code](/language/external-code/), [Programs, libraries, objects](/compiler/outputs/)

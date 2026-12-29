@@ -1,0 +1,97 @@
+---
+title: Proofs with --verify
+description: How to prove a function for every input, read the results, and what a proof covers.
+---
+
+A test tries some inputs. `--verify` looks at all of them: it either shows that nothing can go wrong, or prints values with which it does.
+
+```xlang verify title="main.xl"
+from "std" import assert
+
+/// The larger of two numbers.
+fn larger(a: i32, b: i32) -> i32
+    ensures result >= a && result >= b
+    ensures result == a || result == b
+{
+    return a > b ? a : b
+}
+
+@proof fn largerDoesNotDependOnTheOrder() {
+    local a = __builtin_any<i32>()
+    local b = __builtin_any<i32>()
+    assert!(larger(a, b) == larger(b, a))
+}
+```
+
+```sh
+xl build main.xl --verify
+```
+
+```text
+fn larger: ok (2 checks)
+proof largerDoesNotDependOnTheOrder: ok (1 checks)
+2 of 2 proved
+```
+
+A line begins with `fn` for a function with an `ensures`, and with `proof` for a `@proof fn`. The number of checks depends on the compiler version.
+
+## A proof that fails
+
+```xlang module title="middle.xl"
+from "std" import assert
+
+@proof fn middle() {
+    local a = __builtin_any<u32>()
+    local b = __builtin_any<u32>()
+    assume(a <= b)
+    assert!((a + b) / 2 <= b)
+}
+```
+
+```text
+proof middle: fails
+error[E0796]: proof `middle` fails: integer overflow in `+`
+ --> middle.xl:7:14
+  |
+7 |     assert!((a + b) / 2 <= b)    <======= with a = 3105612378, b = 3221226057
+```
+
+Write `a + (b - a) / 2`, and it holds.
+
+## What is proved
+
+- Every `@proof fn` of the program's own files, and every plain function with an `ensures`.
+- In them and in everything they call: no panic, no failed `assert!`, no broken contract, no index outside, no overflow of `+ - *`, no division by zero, no shift by too much, no access through `nil`, outside an object or to freed memory, no second `free`.
+
+## Results
+
+| Result | Meaning | What to do |
+| --- | --- | --- |
+| `ok` | true for every input | |
+| `fails`, `E0796` | there are values that break it; they are printed | fix the code, or say in `requires` or `assume` that they do not occur |
+| not decided, `E0797` | it could not be shown | see below |
+
+It is never reported as proved when a part was left out.
+
+## When it is not decided
+
+| Reason | Way out |
+| --- | --- |
+| a loop runs more than 32 rounds | an `invariant` on the loop, `@unwind(100)` on the proof, or `--unwind 100` |
+| the condition is too hard | smaller types (`u8` for `u64`), narrower inputs with `assume`, smaller functions with contracts, `--solver-conflicts 500000` |
+| a `declare fn` is called | give the declaration `requires` and `ensures`; the result then says "given the clauses of ..." |
+| `syscall` or assembly is reached | prove the part that does not need them |
+
+With an `invariant`, the proof looks at one round for all, so the invariant must say everything that the code after the loop needs.
+
+`--emit smt2` writes the open conditions in the SMT-LIB form, which solvers such as Z3 and CVC5 read.
+
+## Limits
+
+- `__builtin_any<T>()` works for numbers, `bool`, enums, and arrays, tuples and structs of them. Not for a type that holds a pointer.
+- Floats are exact IEEE 754 values, with rounding and NaN. Such proofs take long.
+- Threads are not looked at.
+
+## Related
+
+[Contracts and proofs](/language/contracts/) for the syntax, [Tests](/language/tests/)

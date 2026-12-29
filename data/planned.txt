@@ -1,11 +1,13 @@
 /packages/
 /packages/async/
+/start/editors/
+/xl/
 /xl/packages/
+/xl/sysroot/
 /xl/test/
-/compiler/verify/
-/compiler/targets/
-/compiler/linker/
 /guides/c/
 /guides/cpp/
 /guides/rust/
 /guides/bare-metal/
+/guides/cortex-m/
+/guides/windows-drivers/

@@ -54,7 +54,7 @@ const SEPARATOR = "/"
 | `NAME` from `-D NAME=VALUE` | a number, `true`, `false` or a text; `-D NAME` alone is `true` |
 | `NAME` from `define` | in the same file, below it |
 
-`xlc main.xl --print-cfg --target TRIPLE` prints all of them for a target.
+`xl build main.xl --print-cfg --target TRIPLE` prints all of them for a target.
 
 ## A real example
 
@@ -89,7 +89,7 @@ fn trace(text: str) { }
 ```
 
 ```sh
-xlc main.xl -D TRACE $(xl env --flags) -o app
+xl build main.xl -D TRACE -o app
 ```
 
 ## Rules
