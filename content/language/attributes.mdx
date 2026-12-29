@@ -1,0 +1,64 @@
+---
+title: All attributes
+description: The words that begin with @, what each one stands on and what it does.
+---
+
+An attribute stands before a declaration, on the same line or the line above. Several may follow each other.
+
+```xlang module
+@noinline
+@align(64)
+fn hot(x: i32) -> i32 { return x * 2 }
+
+export fn use(x: i32) -> i32 { return hot(x) }
+```
+
+## The attributes of the compiler
+
+| Attribute | On | Effect |
+| --- | --- | --- |
+| `@entry` | a function | the program [begins](/language/entry/) here |
+| `@init` `@fini` | a function | runs before, after the entry |
+| `@test` | a function | a [test](/language/tests/) |
+| `@proof` | a function | a [proof](/language/contracts/) for `xlc --verify` |
+| `@unwind(N)` | a proof or a function in it | loops may run `N` rounds in the proof |
+| `@derive(a, b)` | a struct, a class | writes [usual code](/language/attribute-functions/) |
+| `@attribute` | a function | makes an attribute of your own |
+| `@macro` | a function | makes a [macro](/language/macros/) that returns source |
+| `@repr(c)` | a struct, a class | the [layout](/language/layout/) of C |
+| `@packed` | a struct | no padding between fields |
+| `@align(N)` | a struct, a class, a global, a function | begins at a multiple of `N` |
+| `@layout(shuffle, seed = "x")` | a struct | fields in an order that depends on the seed |
+| `@library("name")` | a `declare` | found in this [system library](/language/external-code/) |
+| `@mangle(none)` | a declaration | keeps its name as the symbol |
+| `@section("name")` | a function, a global, a const | placed in this section of the file |
+| `@weak` | a `declare` | may be missing: its address is 0 then; Linux and bare metal only |
+| `@naked` | a function | no frame: only its [assembly](/language/atomics-and-asm/) |
+| `@inline` | a function with a body | put in place of its calls when possible |
+| `@noinline` | a function with a body | always called |
+| `@threadLocal` | a global | [one copy per thread](/language/thread-local/) |
+| `@allow(CODE)` | a declaration, a statement | no warning `CODE` inside |
+
+## Of the standard library
+
+`@skip` on a field leaves it out of a derive. `equality`, `display`, `hashKey`, `clone` and `defaultValue` are attribute functions of `std/derive`; `@derive(clone)` and `@clone` are the same.
+
+## Rules
+
+- An attribute that nobody knows is the warning `W0777`, with the nearest known name.
+- `@inline` and `@noinline` together, or on something without a body, are `E0794`.
+- The compiler decides by itself what to put in place. Use `@inline` and `@noinline` after a measurement.
+
+## Quiet a warning
+
+```xlang
+@allow(W0301) declare fn missing()
+
+@entry fn main() -> i32 { return 0 }
+```
+
+`xlc --allow W0301` does it for the whole build, and `--deny W0301` makes an error of it.
+
+## Related
+
+[Attribute functions](/language/attribute-functions/), [Error codes](/compiler/errors/)

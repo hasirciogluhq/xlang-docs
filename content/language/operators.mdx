@@ -1,0 +1,145 @@
+---
+title: Operators
+description: Every operator, how strongly it binds, which types it takes, and how a type gets operators of its own.
+---
+
+## All operators, strongest first
+
+| Level | Operators | Meaning |
+| --- | --- | --- |
+| 1 | `f(x)` `a[i]` `a[i..j]` `a.b` `e?` | call, element, slice, field, [take the success value](/language/results/) |
+| 2 | `-x` `!x` `~x` `*p` `&x` | negative, not, all bits turned, value behind a pointer, address |
+| 3 | `x as T` | conversion |
+| 4 | `*` `/` `%` `&` `<<` `>>` | times, divided by, remainder, bit and, shifts |
+| 5 | `+` `-` `\|` `^` | plus, minus, bit or, bit exclusive or |
+| 6 | `==` `!=` `<` `<=` `>` `>=` | comparison, gives a `bool` |
+| 7 | `&&` | and; the right side runs only when the left one is true |
+| 8 | `\|\|` | or; the right side runs only when the left one is false |
+| 9 | `c ? a : b` | `a` when `c` is true, else `b` |
+
+`= += -= *= /= %= &= |= ^= <<= >>= ++ --` are statements and stand alone on a line. Operators of one level are read from left to right.
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+@entry fn main() -> i32 {
+    println("{} {}", 7 / 2, 7 % 2)
+    println("{}", 1 + 2 * 3 == 7 && !(2 > 3))
+    return 0
+}
+```
+
+```output
+3 1
+true
+```
+
+## A real example
+
+A type gets an operator from a function that has the operator as its name.
+
+```xlang title="main.xl"
+from "std" import println
+
+struct Money { cents: i64 }
+
+fn +(a: Money, b: Money) -> Money { return Money { cents: a.cents + b.cents } }
+fn *(a: Money, times: i64) -> Money { return Money { cents: a.cents * times } }
+fn ==(a: *Money, b: *Money) -> bool { return a.cents == b.cents }
+fn <(a: *Money, b: *Money) -> bool { return a.cents < b.cents }
+fn +=(a: *Money, b: Money) { a.cents += b.cents }
+
+struct Row { cells: [i64; 4] }
+fn [](row: *Row, i: usize) -> i64 { return row.cells[i] }
+fn []=(row: *Row, i: usize, value: i64) { row.cells[i] = value }
+
+@entry fn main() -> i32 {
+    local price = Money { cents: 250 }
+    local sum = price * 3 + Money { cents: 50 }
+    sum += price
+    println("{}", sum.cents)
+    println("{} {} {}", price < sum, price >= sum, price != sum)
+
+    local row = Row { cells: [0; 4] }
+    row[2] = 5
+    row[2] += 1
+    println("{}", row[2])
+
+    const READ = 1
+    const WRITE = 4
+    local mode = READ | WRITE
+    println("{} {}", mode & WRITE != 0, mode ^ READ)
+    return 0
+}
+```
+
+```output
+1050
+true false true
+6
+true 4
+```
+
+## Rules
+
+- `& << >>` bind like `*`, and `| ^` like `+`, as in Go. `mode & WRITE != 0` is `(mode & WRITE) != 0`. In C it is not.
+- `/` on integers cuts off the fraction: `-7 / 2` is `-3`. `%` has the sign of the left side.
+- `+ - * /` take numbers of one type. `% << >>` take integers. `& | ^` take integers, `bool` or values of one enum. `! && ||` take `bool` only: write `n == 0`, not `!n`.
+- `==` and `!=` work on numbers, `bool`, value enums, pointers and `str` (the bytes are compared).
+- `<` does not work on `str`. Use `compare(a, b) < 0` from `std`.
+- A pointer has no `+`. Take an element, `p[3]`, or its address, `&p[3]`.
+- On a struct, a class or an enum with values, an operator is the function of that name. Without one it is `E0709`.
+- `fn ==`, `fn !=`, `fn <`, `fn <=`, `fn >` and `fn >=` take pointers, `*T`, and give a `bool`. The operands are written without `&`.
+- `!=` follows from `fn ==`; `>`, `<=` and `>=` follow from `fn <`.
+- These names may be defined: `+ - * / % & | ^ << >> == != < <= > >= ! ~`, their forms with `=`, `++ --`, `[]`, `[]=`, `()`.
+- `++` and `--` come after the variable: `i++`. `++i` does not exist.
+- `a ? b : c` needs a `bool` in front, and both values have one type.
+
+## Mistakes
+
+`!` on a number:
+
+```xlang fails=E0709
+@entry fn main() -> i32 {
+    local left = 3
+    if !left { return 1 }
+    return 0
+}
+```
+
+```xlang
+@entry fn main() -> i32 {
+    local left = 3
+    if left == 0 { return 1 }
+    return 0
+}
+```
+
+Two structs compared without a `fn ==`:
+
+```xlang fails=E0709
+struct Point { x: i32, y: i32 }
+
+@entry fn main() -> i32 {
+    local a = Point { x: 1, y: 2 }
+    local b = Point { x: 1, y: 2 }
+    return a == b ? 0 : 1
+}
+```
+
+```xlang
+struct Point { x: i32, y: i32 }
+fn ==(a: *Point, b: *Point) -> bool { return a.x == b.x && a.y == b.y }
+
+@entry fn main() -> i32 {
+    local a = Point { x: 1, y: 2 }
+    local b = Point { x: 1, y: 2 }
+    return a == b ? 0 : 1
+}
+```
+
+## Related
+
+[Numbers](/language/numbers/), [Structs](/language/structs/), [Attribute functions](/language/attribute-functions/) for `@derive(equality)`

@@ -1,0 +1,113 @@
+---
+title: Closures
+description: Functions without a name that use variables around them, and how a function takes one.
+---
+
+A closure is a small function written where it is used. It may read and change the variables around it.
+
+## Form
+
+```xlang fragment
+|x| x + 1                       // the body is one expression, which is the result
+|a, b| a + b
+|| 42                           // no parameters
+|x: i32| { return x * 2 }       // a body with statements
+<F: fn(i32) -> i32>(f: F)       // a parameter that takes any closure of that form
+f: fn(i32) -> i32               // a parameter that takes a function, or a closure that captures nothing
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+fn apply<F: fn(i32) -> i32>(f: F, x: i32) -> i32 { return f(x) }
+
+@entry fn main() -> i32 {
+    local step = 10
+    println("{}", apply(|x| x + step, 5))
+    return 0
+}
+```
+
+```output
+15
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import println, String, Vec
+
+struct Task { name: str, minutes: i32 }
+
+/// The tasks for which `keep` is true, in a new list.
+fn pick<F: fn(*Task) -> bool>(tasks: *Vec<Task>, keep: F) -> Vec<Task> {
+    local out = Vec<Task>()
+    for t in tasks {
+        if keep(t) { out.push(*t) }
+    }
+    return out
+}
+
+@entry fn main() -> i32 {
+    local tasks = Vec<Task>()
+    tasks.push(Task { name: "write", minutes: 50 })
+    tasks.push(Task { name: "mail", minutes: 5 })
+    tasks.push(Task { name: "test", minutes: 20 })
+
+    local limit = 30
+    local short = pick(&tasks, |t| t.minutes < limit)       // reads `limit`
+    println("{} short tasks", short.length())
+
+    tasks.sortBy(|a, b| a.minutes - b.minutes)              // captures nothing
+    for t in tasks { println("{} {}", t.name, t.minutes) }
+
+    tasks.retain(|t: *Task| t.minutes > 5)                  // `retain` says no type, so write it
+    println("{} left", tasks.length())
+    return 0
+}
+```
+
+```output
+2 short tasks
+mail 5
+test 20
+write 50
+2 left
+```
+
+## Rules
+
+- The types of the parameters come from the place the closure is given to. Where nothing says them, write them: `|x: i32| x + 1`.
+- A body without braces is one expression. A body with braces needs `return` for its result.
+- A captured variable is the variable itself, not a copy. A change inside the closure is seen outside, and the closure must not be used after the variable is gone.
+- A closure that captures nothing converts to `fn(A) -> R`. One that captures does not (`E0773`): take it with a type parameter, `<F: fn(A) -> R>`.
+- Each closure has a type of its own. The function that takes it with `<F>` is compiled for it, and the call inside is direct.
+- The form in the constraint must be the same: parameters and result are not converted (`E0504`).
+
+## Mistakes
+
+A closure that captures, given to a function pointer:
+
+```xlang fails=E0773
+fn run(f: fn(i32) -> i32) -> i32 { return f(1) }
+
+@entry fn main() -> i32 {
+    local step = 10
+    return run(|x| x + step)
+}
+```
+
+```xlang exit=11
+fn run<F: fn(i32) -> i32>(f: F) -> i32 { return f(1) }
+
+@entry fn main() -> i32 {
+    local step = 10
+    return run(|x| x + step)
+}
+```
+
+## Related
+
+[Functions](/language/functions/), [Generics](/language/generics/), [`std/collections`](/std/reference/collections/)

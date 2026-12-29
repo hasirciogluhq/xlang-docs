@@ -1,0 +1,85 @@
+---
+title: What xlang does not have
+description: Words and constructs of Rust, Go, C, C++, Zig, TypeScript and Python that do not exist in xlang, each with the form to write instead.
+---
+
+If a construct is not in these pages, it does not exist. The tables list what is most often written by mistake.
+
+## Declarations
+
+| Written by mistake | In xlang |
+| --- | --- |
+| `let x = 1`, `let mut x = 1`, `var x = 1`, `auto x = 1`, `int x = 1` | `local x = 1` |
+| `static x: i32 = 0`, `var x int` at the top of a file | `global x: i32 = 0` |
+| `func f()`, `function f()`, `def f():`, `void f()` | `fn f()` |
+| `pub fn`, `public`, a capital letter for export | `export fn` |
+| `fn main()` alone | `@entry fn main() -> i32` |
+| `const fn`, `constexpr`, `comptime` | nothing: a `const` may call any function that stays within the rules of [constants](/language/constants/) |
+| `typedef`, `using` | `type Name = T` |
+
+## Types and values
+
+| Written by mistake | In xlang |
+| --- | --- |
+| `null`, `NULL`, `nullptr`, `None` for a pointer | `nil` |
+| `int`, `uint`, `long`, `size_t`, `byte`, `char`, `string` | `i32`, `u32`, `i64`, `usize`, `u8`, `u8`, `str` or `String` |
+| `'a'` | `b'a'`, a `u8` |
+| `T*`, `&T`, `&mut T` as types | `*T` |
+| `T[]`, `[4]int`, `[N]T` | `[]T`, `[i32; 4]`, `[T; N]` |
+| `T?`, `?T`, `T \| null` | `Option<T>` |
+| `Some(x)`, `None`, `Ok(x)`, `Err(e)` | `Option.Some(x)`, `Option.None`, `Result.Ok(x)`, `Result.Err(e)` |
+| `Shape::Dot`, `.dot` | `Shape.Dot` |
+| `(int)x`, `int(x)`, `@intCast(x)` | `x as i32` |
+| `Point{1, 2}`, `Point(1, 2)` for a struct | `Point { x: 1, y: 2 }` |
+
+## Statements
+
+| Written by mistake | In xlang |
+| --- | --- |
+| `match x { A => ..., _ => ... }` | `switch x { case A { ... } default { ... } }` |
+| `case A:` with `break` | `case A { ... }`; an arm ends by itself |
+| `if (x) y();` | `if x { y() }` |
+| `for (int i = 0; ...)`, `for i := 0; ...` | `for i in 0..n { }` or `for local i = 0; i < n; i++ { }` |
+| `for i in range(n)`, `for i, x := range list` | `for i in 0..n { }`, `for x, i in list { }` |
+| `loop { }`, `for { }` | `while true { }` |
+| `local y = if c { a } else { b }` | `local y = c ? a : b` |
+| a last expression without `return` | `return value` |
+| `x = y = 1`, `a[i++] = 1` | two statements: an assignment and `i++` have no value |
+| `if let Some(x) = o { }` | `switch o { case Option.Some(x) { } case Option.None { } }` |
+
+## Types with behavior
+
+| Written by mistake | In xlang |
+| --- | --- |
+| `trait`, `protocol`, `concept` | `interface` |
+| a method inside `struct { }` | `impl Name { fn f(self: *Name) }` |
+| `&self`, `&mut self`, `this` | `self` in a class, `self: *Name` in an `impl` of a struct |
+| a default body in an interface | a free function that takes the interface |
+| `fn new() -> Self`, `constructor`, `__init__` | `fn init(self)` in a class, called `Name()` |
+| `~Name()`, `Drop`, `__del__` | `fn drop(self)` in a class |
+| `#[derive(Debug, Clone)]` | `@derive(display, clone)` with `from "std/derive" import display, clone` |
+| two base classes | one base class and any number of interfaces |
+| `where T: X` | `<T: X>` |
+| `dyn Trait`, `impl Trait` | the name of the interface; `<T: I>` |
+
+## Errors, threads, the rest
+
+| Written by mistake | In xlang |
+| --- | --- |
+| `throw`, `raise`, `catch (Error e)` | `return Result.Err(e)`; `panic("text")` with `try { } catch text { }` |
+| `if err != nil { return err }` | `value()?` |
+| `x.unwrap()` | `x.unwrap()` exists for `Option` and `Result` of the standard library |
+| `async`, `await`, `go f()` | the package [Async](/packages/async/) has fibers; the standard library has threads |
+| `println!`, `printf`, `fmt.Println`, `console.log` | `println("{}", x)` |
+| `f"{x}"`, `` `${x}` `` | `format("{}", x)`, a `String` |
+| `"a" + b` with strings that are not constant | `format("{}{}", a, b)` or `text.append(b)` |
+| `x.len()`, `len(x)` | `x.len` for an array, a slice, a `str`; `x.length()` for a `Vec`, a `String`, a map |
+| `list[0]`, `list[0] = x` on a `Vec` | `*list.get(0)`, `list.set(0, x)`; `[ ]` works on arrays, slices, `str` and pointers |
+| `map["a"]`, `HashMap<i32, V>` | `map.get(String("a"))`, `HashMap<I32Key, V>` |
+| `"abc" < "abd"` | `compare("abc", "abd") < 0` with `from "std" import compare` |
+| `import std.io;`, `use std::io;`, `#include` | `import * as io from "std/io"` or `from "std" import println` |
+| `typeof x`, reflection at run time | [attribute functions](/language/attribute-functions/) at build time |
+
+## Never at all
+
+Lifetimes, a borrow checker, garbage collection, operator `->`, `goto`, unions written by hand, header files, implicit copies of a `String` or a `Vec`, implicit conversion between signed and unsigned.

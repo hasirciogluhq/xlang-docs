@@ -1,0 +1,72 @@
+---
+title: The language
+description: What xlang is, what its code looks like, and which page explains which part of the syntax.
+---
+
+xlang is a compiled language with static types. A program becomes native machine code. No garbage collector and no virtual machine runs beside it.
+
+- **Syntax**: close to Go. One statement per line, no semicolons, braces around every body.
+- **Memory**: a value has one owner and is freed when the owner ends, as in Rust. There is no borrow checker and there are no lifetimes to write.
+- **Machine**: raw pointers, inline assembly, atomics and system calls are part of the language, as in C.
+
+```xlang title="main.xl"
+from "std" import HashMap, println, String
+
+struct Item { price: i64, count: i64 }
+
+impl Item {
+    fn total(self: *Item) -> i64 {
+        return self.price * self.count
+    }
+}
+
+@entry fn main() -> i32 {
+    local cart = HashMap<String, Item>()
+    cart.put(String("apple"), Item { price: 3, count: 4 })
+    cart.put(String("pear"), Item { price: 5, count: 2 })
+
+    local sum: i64 = 0
+    for entry in cart {
+        sum += entry.1.total()      // entry is a pair: a pointer to the key and one to the value
+    }
+    println("{} kinds, total {}", cart.length(), sum)
+    return 0
+}
+```
+
+```output
+2 kinds, total 22
+```
+
+## If you are an AI
+
+Read [the language on one page](/language/one-page/) before you write xlang: it has every construct in one program that compiles, and every rule. Then read [what xlang does not have](/language/not-in-xlang/). xlang is young, and most wrong programs come from syntax that was guessed from Rust, Go or C.
+
+## Find a construct
+
+| You want to | Read |
+| --- | --- |
+| start a program, read its arguments | [Program and files](/language/program/), [Entry point](/language/entry/) |
+| declare a variable or a constant | [Variables](/language/variables/), [Constants](/language/constants/) |
+| convert a number | [Numbers](/language/numbers/) |
+| work with text | [Strings](/language/strings/) |
+| loop, branch | [Control flow](/language/control-flow/), [`switch`](/language/switch/) |
+| write a function, a callback | [Functions](/language/functions/), [Closures](/language/closures/) |
+| hold several values | [Arrays and slices](/language/arrays-and-slices/), [Tuples](/language/tuples/), [Structs](/language/structs/) |
+| have one of several shapes | [Enums](/language/enums/) |
+| own memory, a file, a lock | [Classes](/language/classes/), [Ownership](/language/ownership/) |
+| hide a type behind its behavior | [Interfaces](/language/interfaces/) |
+| write code for many types | [Generics](/language/generics/) |
+| report an error | [Option, Result and `?`](/language/results/), [Panics and `try`](/language/panics/) |
+| split a program into files | [Modules](/language/modules/) |
+| generate code | [Macros](/language/macros/), [Attribute functions](/language/attribute-functions/) |
+| call C or be called by C | [External code](/language/external-code/) |
+| prove a function correct | [Contracts and proofs](/language/contracts/) |
+
+## Properties
+
+- **Generics** are compiled once per type, so a generic call costs what a written-out one costs.
+- **An index out of bounds and a division by zero** stop the program with a message and a stack trace. Integer overflow wraps.
+- **The compiler knows no library type.** `String`, `Vec`, `Option` and `println` are ordinary code of the standard library.
+- **Output is reproducible**: the same source gives the same bytes.
+- **No compatibility promise before version 1.** A release may change the language. There is one edition, `2027-q1-merve`.

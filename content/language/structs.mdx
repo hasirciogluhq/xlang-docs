@@ -1,0 +1,187 @@
+---
+title: Structs
+description: Plain data with named fields, its methods in an impl block, and when a class is the better choice.
+---
+
+A `struct` is a group of fields. It has no constructor and no hidden parts. Its methods stand outside, in an `impl` block.
+
+## Form
+
+```xlang fragment
+struct Name { first: i32, second: str }       // on one line, with commas
+struct Name {                                 // or a field per line, without
+    first: i32
+    second: str
+}
+impl Name {
+    static fn make() -> Name { }              // called Name.make()
+    fn method(self: *Name) -> i32 { }         // called value.method()
+}
+Name { first: 1, second: "a" }                // a value
+value.first                                   // a field, also through a pointer
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+struct Point { x: i32, y: i32 }
+
+@entry fn main() -> i32 {
+    local p = Point { x: 3, y: 4 }
+    p.x = 10
+    println("{} {}", p.x, p.y)
+    return 0
+}
+```
+
+```output
+10 4
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import println, String, Vec
+from "std/math" import sqrt
+
+struct Vec3 { x: f64, y: f64, z: f64 }
+
+impl Vec3 {
+    static fn zero() -> Vec3 { return Vec3 { x: 0.0, y: 0.0, z: 0.0 } }
+
+    fn length(self: *Vec3) -> f64 {
+        return sqrt(self.x * self.x + self.y * self.y + self.z * self.z)
+    }
+
+    /// Changes the value it is called on.
+    fn scale(self: *Vec3, by: f64) {
+        self.x *= by
+        self.y *= by
+        self.z *= by
+    }
+}
+
+fn +(a: Vec3, b: Vec3) -> Vec3 {
+    return Vec3 { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }
+}
+
+/// A field may own memory. The struct is then moved and not copied.
+struct Track {
+    title: String
+    points: Vec<Vec3>
+}
+
+@entry fn main() -> i32 {
+    local v = Vec3 { x: 2.0, y: 3.0, z: 6.0 }
+    println("{}", v.length())
+    v.scale(2.0)
+    println("{} {} {}", v.x, v.y, v.z)
+
+    local copy = v                    // plain data is copied
+    copy.x = 0.0
+    println("{} {}", v.x, copy.x)
+
+    local track = Track { title: String("walk"), points: Vec<Vec3>() }
+    track.points.push(v)
+    track.points.push(Vec3.zero())
+    local sum = Vec3.zero()
+    for p in track.points { sum = sum + *p }
+    println("{}: {} points, {}", &track.title, track.points.length(), sum.length())
+    return 0
+}
+```
+
+```output
+7.0
+4.0 6.0 12.0
+4.0 0.0
+walk: 2 points, 14.0
+```
+
+## Struct or class
+
+| Use a `struct` for | Use a [`class`](/language/classes/) for |
+| --- | --- |
+| data that anybody may fill in | a value that must be made in one way, with `init` |
+| values that are copied: points, colors, options | something that is released at the end, with `drop`: a file, memory, a lock |
+| a layout shared with C or a file, with `@repr(c)` | a base type with methods that are replaced |
+
+## Rules
+
+- A literal names the fields: `Point { x: 1, y: 2 }`. Their order is free. A field that is left out is zero.
+- A struct is copied when it is passed or assigned. When a field needs drop, such as a `String`, the struct moves instead.
+- A struct drops its fields by itself. It cannot have a `drop` of its own.
+- A method takes `self: *Name`. Bare `self` in the `impl` of a struct is a copy: a change of it is lost.
+- `static fn` has no `self` and is called on the type, `Vec3.zero()`.
+- One type may have several `impl` blocks, also in other files of the program.
+- `p.x` works on a value and on a pointer. There is no `->`.
+- A struct cannot hold itself. It may hold a pointer to its type: `next: *Node`.
+- The compiler orders the fields so that they need little space. `@repr(c)` keeps the order written: see [Layout](/language/layout/).
+- `==` needs a `fn ==`, or `@derive(equality)` with `from "std/derive" import equality`.
+- A name in front of `{` after `if`, `while` or `for` begins the body, not a literal: write `if (Point { x: 1, y: 2 }).x == 1 { }` or use a variable.
+
+## Mistakes
+
+A method that changes a copy:
+
+```xlang exit=0
+struct Counter { n: i32 }
+impl Counter {
+    fn add(self) { self.n += 1 }        // bare `self`: a copy
+}
+
+@entry fn main() -> i32 {
+    local c = Counter { n: 0 }
+    c.add()
+    return c.n                          // still 0
+}
+```
+
+```xlang exit=1
+struct Counter { n: i32 }
+impl Counter {
+    fn add(self: *Counter) { self.n += 1 }
+}
+
+@entry fn main() -> i32 {
+    local c = Counter { n: 0 }
+    c.add()
+    return c.n
+}
+```
+
+A method written inside the struct:
+
+```xlang fails=E0002
+struct Point {
+    x: i32
+    y: i32
+    fn sum(self) -> i32 { return self.x + self.y }
+}
+
+@entry fn main() -> i32 {
+    local p = Point { x: 1, y: 2 }
+    return p.sum()
+}
+```
+
+```xlang exit=3
+struct Point {
+    x: i32
+    y: i32
+}
+impl Point {
+    fn sum(self: *Point) -> i32 { return self.x + self.y }
+}
+
+@entry fn main() -> i32 {
+    local p = Point { x: 1, y: 2 }
+    return p.sum()
+}
+```
+
+## Related
+
+[Classes](/language/classes/), [Operators](/language/operators/), [Ownership](/language/ownership/), [Layout](/language/layout/)

@@ -1,0 +1,50 @@
+---
+title: Thread-local globals
+description: A global of which every thread has its own copy.
+---
+
+## Form
+
+```xlang fragment
+@threadLocal global depth: i32 = 1
+@threadLocal global buffer: [u8; 256]
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import println
+import * as thread from "std/thread"
+
+@threadLocal global calls: i32 = 100
+
+fn work(arg: *void) {
+    for _ in 0..5 { calls += 1 }
+    *(arg as *i32) = calls             // this thread's copy
+}
+
+@entry fn main() -> i32 {
+    calls += 1
+    local result = 0
+    thread.threadJoin(thread.threadStart(work, &result as *void))
+    println("{} in the thread, {} here", result, calls)
+    return 0
+}
+```
+
+```output
+105 in the thread, 101 here
+```
+
+## Rules
+
+- Each thread starts with the value written in the declaration, or with zeros.
+- It is used like any other global.
+- `&calls` is the address of the copy of the running thread. It is valid until that thread ends.
+- A [fiber](/packages/async/) may move to another thread: read the variable again after waiting, and keep no pointer to it.
+- Nothing runs when a thread ends, so its type must not need drop.
+- It is not available on 32-bit targets and in Windows drivers (`E0801`).
+
+## Related
+
+[Variables, constants, globals](/language/variables/), [`std/thread`](/std/reference/thread/)

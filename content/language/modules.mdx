@@ -1,0 +1,123 @@
+---
+title: Modules and imports
+description: Files, export, the forms of import, folders, packages and the standard library.
+---
+
+Each file is a module. What another file may use is marked with `export`; what a file uses from others stands in its `import` lines.
+
+## Form
+
+```xlang fragment
+export fn area() { }                        // visible to other files
+export struct Point { x: i32 }              // also class, enum, interface, type, const, global, macro
+
+from "shapes" import area, Point            // names of the file shapes.xl beside this one
+from "shapes" import area as size           // under another name
+import "shapes"                             // all of it behind its name: shapes.area()
+import * as s from "shapes"                 // all of it behind a name of yours: s.area()
+import * from "shapes"                      // all of it without a name in front: area()
+from "std" import println                   // the standard library
+from "std/thread" import threadStart        // a part of it
+from "github.com/user/repo" import thing    // a package
+
+export { area } from "shapes"               // passes names on
+export * from "shapes"                      // passes everything on
+```
+
+## A program of three files
+
+```xlang file title="shapes.xl"
+export struct Rect { w: i32, h: i32 }
+
+export fn area(r: *Rect) -> i32 { return clean(r.w) * clean(r.h) }
+
+fn clean(n: i32) -> i32 { return n < 0 ? 0 : n }      // no `export`: only this file sees it
+```
+
+```xlang file title="report/index.xl"
+from "std" import println
+from "../shapes" import area, Rect
+
+export fn report(r: *Rect) { println("{} x {} = {}", r.w, r.h, area(r)) }
+```
+
+```xlang title="main.xl"
+from "std" import println
+from "shapes" import Rect
+import * as shapes from "shapes"
+from "report" import report
+
+@entry fn main() -> i32 {
+    local r = Rect { w: 3, h: 4 }
+    report(&r)
+    println("{}", shapes.area(&r))
+    return 0
+}
+```
+
+```output
+3 x 4 = 12
+12
+```
+
+Compile the file with `@entry`. The others are found through the imports:
+
+```sh
+xl run main.xl
+```
+
+## Rules
+
+- `"shapes"` is `shapes.xl` in the folder of the importing file, or `shapes/index.xl`. `"../shapes"` goes one folder up.
+- The path has no `.xl`. It is a text, not a name with dots.
+- The first part of a path that is a known root is not a file: `std` for the standard library, `github.com/user/repo` for a package.
+- An import binds the exported names of that file, and nothing else. What is not exported is `E0711`.
+- `import` lines stand at the top, before the other declarations.
+- Two files may import each other.
+- A type, its methods and its `impl` blocks come together: import the type and its methods work.
+- An `impl` of an interface works in the whole program as soon as its file is part of it.
+- `import area from "shapes"` and `import "shapes" as s` are other spellings of the first and the fourth form. This documentation uses the forms above.
+- Prefer `from ... import` with names: the reader sees where each name comes from. Braces around the names, `import { a }`, do not exist; only a re-export has them.
+- Two imports of one name are an error; use `as`.
+- `export` before `macro` makes a macro importable; it is imported by name too, or comes with any import of its file.
+
+## Folders
+
+A folder with an `index.xl` is one module for the outside. `index.xl` passes on what others may use:
+
+```xlang fragment title="store/index.xl"
+export { Store, open } from "store"
+export { StoreError } from "errors"
+```
+
+Another file writes `from "store" import Store` and does not need to know the files inside.
+
+## Mistakes
+
+Braces around the names, as in JavaScript:
+
+```xlang fails=E0002
+import { println } from "std/io"
+
+@entry fn main() -> i32 {
+    println("ok")
+    return 0
+}
+```
+
+```xlang
+from "std/io" import println
+
+@entry fn main() -> i32 {
+    println("ok")
+    return 0
+}
+```
+
+```output
+ok
+```
+
+## Related
+
+[Packages with `xl`](/xl/packages/), [Entry points](/language/entry/), [The structure of a program](/language/program/)

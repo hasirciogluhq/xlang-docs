@@ -45,7 +45,7 @@ for (const page of pages) {
     // A file the programs below it on the page import, or read.
     if (words.file && title) {
       files.push({ name: title, code: node.value });
-      if (node.lang !== "xlang") continue;
+      continue;
     }
     if (node.lang !== "xlang" || words.signature) continue;
     if (words.fragment) {
@@ -53,6 +53,7 @@ for (const page of pages) {
       continue;
     }
     const output = next?.lang === "output" && !parseFence(next.meta).words.sample ? next.value : undefined;
+    if (next?.lang === "output" && output === undefined) words.sampled = true;
     examples.push({ page, line: (node.position?.start.line ?? 0) + skipped, code: node.value, words, title, output, files: [...files] });
   }
 }
@@ -94,7 +95,7 @@ async function check({ code, words, title, output, files }: Example, dir: string
     return status === 0 ? undefined : `--verify: ${stderr}${stdout}`;
   }
   if (words.fails) {
-    const { code: status, stderr } = await run([tools.xlc, "--check", source, ...flags], dir);
+    const { code: status, stderr } = await run([tools.xlc, source, ...flags, ...(words.module || target ? ["--emit", "obj"] : []), "-o", join(dir, "program")], dir);
     if (status === 0) return "it compiles, but the page says that it does not";
     return words.fails === true || stderr.includes(`error[${words.fails}]`) ? undefined : `expected ${words.fails}, got:\n${stderr}`;
   }
@@ -115,7 +116,7 @@ async function check({ code, words, title, output, files }: Example, dir: string
   if (ran.code !== wanted) return `it exits with ${ran.code} and not with ${wanted}:\n${ran.stdout}${ran.stderr}`;
   const printed = words.exit ? ran.stdout + ran.stderr : ran.stdout;
   if (output !== undefined && ran.stdout.trimEnd() !== output.trimEnd() && printed.trimEnd() !== output.trimEnd()) return `it prints:\n${printed}\nthe page says:\n${output}`;
-  if (output === undefined && ran.stdout.trim() !== "") return `it prints something, but no output block follows it:\n${ran.stdout}`;
+  if (output === undefined && !words.sampled && ran.stdout.trim() !== "") return `it prints something, but no output block follows it:\n${ran.stdout}`;
   return undefined;
 }
 

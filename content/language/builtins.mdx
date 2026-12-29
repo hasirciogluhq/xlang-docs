@@ -1,0 +1,78 @@
+---
+title: All builtins
+description: The functions that exist without an import because the compiler itself provides them.
+---
+
+Everything here is known in every file, also without the standard library. `println`, `assert!` and `format` are **not** builtins: they come from `std`.
+
+## Sizes, known when compiling
+
+| | Gives |
+| --- | --- |
+| `sizeOf(T)` | the size of `T` in bytes |
+| `alignOf(T)` | its alignment |
+| `offsetOf(T, field)` | where the field starts |
+| `staticAssert(condition)` | nothing; the build fails when the condition is false |
+
+## Ending and calling the system
+
+| | |
+| --- | --- |
+| `panic(message)` | the function registered as [`panic`](/language/roles/); the standard library has one |
+| `syscall(number, ...)` | a [system call](/language/atomics-and-asm/), up to six arguments; not on Windows |
+
+## Raw values
+
+These copy a value without the rules of ownership. Containers need them.
+
+| | |
+| --- | --- |
+| `__builtin_read(p)` | the value behind `p`; the place still holds it, and nobody must drop it twice |
+| `__builtin_write(p, value)` | stores without dropping what was there |
+| `__builtin_drop(p)` | drops the value behind `p` |
+| `__builtin_needsDrop<T>()` | `true` when values of `T` need drop |
+
+```xlang title="main.xl"
+from "std" import println, String
+from "std/mem" import allocate, free
+
+/// One value in memory that is made and ended by hand.
+@entry fn main() -> i32 {
+    local place = allocate(sizeOf(String), alignOf(String)) as *String
+    __builtin_write(place, String("held"))
+    println("{} {} {}", place, __builtin_needsDrop<String>(), __builtin_needsDrop<i32>())
+    __builtin_drop(place)
+    free(place as *void)
+    return 0
+}
+```
+
+```output
+held true false
+```
+
+## Arithmetic that wraps
+
+`+`, `-` and `*` wrap in a running program, but a [proof](/language/contracts/) takes that for a mistake. These say that it is meant:
+
+`__builtin_wrappingAdd(a, b)`, `__builtin_wrappingSub(a, b)`, `__builtin_wrappingMul(a, b)`
+
+## Atomics and assembly
+
+`__builtin_atomicLoad`, `__builtin_atomicStore`, `__builtin_atomicAdd`, `__builtin_atomicXchg`, `__builtin_atomicCas`, `__builtin_fence` and `__builtin_asm` are explained in [Atomics, assembly, system calls](/language/atomics-and-asm/). The enum `MemoryOrder` is built in too.
+
+## In proofs
+
+| | |
+| --- | --- |
+| `__builtin_any<T>()` | every value of `T` at once |
+| `assume(condition)` | only inputs for which this holds |
+| `__builtin_assume(condition)` | tells the optimizer that this holds, in any code; when it does not, the program does anything |
+
+## For the runtime
+
+`__builtin_unwindPads`, `__builtin_unwindPadCount`, `__builtin_backtraceStart` and `__builtin_backtraceEnd` give the tables that `try` and the stack of a panic need. Only the standard library uses them.
+
+## Related
+
+[Runtime roles](/language/roles/), [Pointers and memory](/language/pointers/), [Attributes](/language/attributes/)

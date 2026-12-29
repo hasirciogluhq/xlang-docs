@@ -1,0 +1,202 @@
+---
+title: Ownership and moves
+description: Who frees memory, when drop runs, which values are copied and which move, and how to fix "use after move".
+---
+
+xlang has no garbage collector. Each value that owns something has **one owner**: a variable, a field, or the list it was put in. When the owner ends, the value is dropped: its memory is freed, its file is closed. You write no `free`.
+
+## The two groups of types
+
+| Copied | Moved |
+| --- | --- |
+| numbers, `bool`, value enums | `String`, `Vec`, `HashMap`, `Box`, `Rc`, `Arc` |
+| pointers `*T`, `str`, slices `[]T`, functions | a class with a `drop` |
+| structs, tuples and arrays of the types above | anything that holds a type of this column |
+
+A type of the right column **needs drop**.
+
+- To **copy** means that both variables are usable afterwards.
+- To **move** means that the new place owns the value. The old variable is empty and cannot be used.
+
+## Smallest example
+
+```xlang
+from "std" import println, String
+
+fn consume(text: String) { println("{}", &text) }     // text is dropped here
+
+@entry fn main() -> i32 {
+    local a = String("hello")
+    local b = a                 // moved: b owns the text, a is empty
+    consume(b)                  // moved again: into the parameter
+    return 0
+}
+```
+
+```output
+hello
+```
+
+## Three ways to pass a value
+
+```xlang title="main.xl"
+from "std" import println, String, Vec
+
+fn look(text: str) -> usize { return text.len }              // 1. looks: owns nothing
+fn change(text: *String) { text.append("!") }                // 2. changes the caller's value
+fn keep(list: *Vec<String>, text: String) { list.push(text) } // 3. takes it over
+
+@entry fn main() -> i32 {
+    local list = Vec<String>()
+    local name = String("Ada")
+
+    println("{}", look(&name))      // name is still ours
+    change(&name)
+    println("{}", &name)
+
+    keep(&list, name.clone())       // give a copy, keep our own
+    keep(&list, name)               // give ours away; name is empty now
+    println("{} in the list", list.length())
+
+    // Not using `name` here is a rule of the compiler, not of good manners: E0780.
+    name = String("Grace")          // a new value makes it usable again
+    println("{}", &name)
+    return 0
+}
+```
+
+```output
+3
+Ada!
+2 in the list
+Grace
+```
+
+| The function | Parameter | Call |
+| --- | --- | --- |
+| reads text | `text: str` | `f(&name)` |
+| reads a list | `list: []T` | `f(&list)` |
+| reads another object | `x: *T` | `f(&x)` |
+| changes the object | `x: *T` | `f(&x)` |
+| keeps it or ends it | `x: T` | `f(x)` |
+
+## When a value is dropped
+
+```xlang title="main.xl"
+from "std" import println
+
+class Noisy {
+    id: i32
+    fn init(self, id: i32) { self.id = id }
+    fn drop(self) { println("drop {}", self.id) }
+}
+
+fn make() -> Noisy {
+    local made = Noisy(3)
+    return made                      // moved to the caller, not dropped here
+}
+
+@entry fn main() -> i32 {
+    local first = Noisy(1)
+    local second = Noisy(2)
+    {
+        local third = make()
+        println("inner block ends")
+    }
+    first = Noisy(4)                 // the old value is dropped first
+    println("main ends")
+    return 0
+}
+```
+
+```output
+inner block ends
+drop 3
+drop 1
+main ends
+drop 2
+drop 4
+```
+
+## Rules
+
+- Using a variable of a type that needs drop as a value moves it: assigning it, passing it, returning it, putting it in a field.
+- A use after the move is `E0780`. This also holds when the move happens on one path only, or in an earlier round of a loop.
+- `&x` and a call of a method do not move `x`.
+- A part cannot be moved out of what owns it: not a field, not an element (`E0720`). Take its address, `clone()` it, or let the owner give it up, as `list.pop()` does.
+- At the end of a block its variables are dropped, the last one first. This happens on every way out: the end, `return`, `break`, `?` and a caught panic.
+- The parts of a struct are dropped after it, the last one first. A class runs its own `drop` before that.
+- Assigning drops the old value and then stores the new one.
+- A global is never dropped. Its type must not need drop (`E0721`). Keep a pointer, or make the value in `main`.
+- `clone()` is a function of the type. `String` and `Vec` have it; `@derive(clone)` writes it for a type of your own.
+- The value of a temporary, such as `make().id`, lives until the block ends.
+
+## Several owners
+
+One owner is enough most of the time. When two places must keep one object alive, use `Rc<T>`, which counts its owners, and `Arc<T>` between threads. `Box<T>` is one owner of a value on the heap. All three are in [`std/collections`](/std/reference/collections/).
+
+## Mistakes
+
+Using a value that moved:
+
+```xlang fails=E0780
+from "std" import println, String, Vec
+
+@entry fn main() -> i32 {
+    local list = Vec<String>()
+    local name = String("Ada")
+    list.push(name)
+    println("{}", &name)
+    return 0
+}
+```
+
+Use it first, or push a copy:
+
+```xlang
+from "std" import println, String, Vec
+
+@entry fn main() -> i32 {
+    local list = Vec<String>()
+    local name = String("Ada")
+    list.push(name.clone())
+    println("{}", &name)
+    return 0
+}
+```
+
+```output
+Ada
+```
+
+Moving a field out of its owner:
+
+```xlang fails=E0720
+from "std" import String
+
+struct User { name: String }
+
+fn nameOf(user: *User) -> String { return user.name }
+
+@entry fn main() -> i32 {
+    local u = User { name: String("Ada") }
+    return nameOf(&u).length() as i32
+}
+```
+
+```xlang exit=3
+from "std" import String
+
+struct User { name: String }
+
+fn nameOf(user: *User) -> str { return user.name.asStr() }
+
+@entry fn main() -> i32 {
+    local u = User { name: String("Ada") }
+    return nameOf(&u).len as i32
+}
+```
+
+## Related
+
+[Pointers and memory](/language/pointers/), [Lending](/language/lending/), [`defer`](/language/defer/), [Classes](/language/classes/)

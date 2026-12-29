@@ -81,6 +81,10 @@ copyFileSync(join(OUT, "404/index.html"), join(OUT, "404.html"));
 
 // The check.
 const problems: string[] = [];
+// Pages that others may link to before they are written.
+const plannedFile = join(ROOT, "data/planned.txt");
+const planned = new Set(existsSync(plannedFile) ? readFileSync(plannedFile, "utf8").split("\n").filter(Boolean) : []);
+const waiting = new Set<string>();
 const decode = (html: string) =>
   html
     .replace(/<(script|style)\b[\s\S]*?<\/\1>/g, "")
@@ -116,10 +120,12 @@ for (const t of texts) {
     if (path !== "" && !path.startsWith(BASE)) problems.push(`${t.url}: ${href} leaves the site`);
     else if (/\.\w+$/.test(url)) {
       if (!existsSync(join(OUT, url))) problems.push(`${t.url}: ${href} does not exist`);
-    } else if (!html.has(url)) problems.push(`${t.url}: ${href} does not exist`);
+    } else if (!html.has(url) && planned.has(url)) waiting.add(url);
+    else if (!html.has(url)) problems.push(`${t.url}: ${href} does not exist`);
     else if (hash && hash !== "text" && !html.get(url)!.includes(`id="${decodeURIComponent(hash)}"`)) problems.push(`${t.url}: ${href} has no such heading`);
   }
 }
+for (const url of waiting) console.warn(`warning: ${url} is linked, but not written yet (data/planned.txt)`);
 for (const p of new Set(problems)) console.error(`error: ${p}`);
 if (problems.length > 0) process.exit(1);
 console.log(`published: ${texts.length} pages, revision ${revision}`);

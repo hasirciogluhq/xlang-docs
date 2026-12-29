@@ -1,0 +1,172 @@
+---
+title: Arrays and slices
+description: Arrays of a fixed length, slices that look at a part of a list, and when to use a Vec.
+---
+
+An **array** `[T; N]` holds `N` values of one type; the length is part of the type. A **slice** `[]T` looks at values that lie side by side elsewhere: in an array, in a `Vec`. A **`Vec<T>`** of the standard library owns values and grows.
+
+## Form
+
+```xlang fragment
+[i32; 4]                      // type of an array
+[1, 2, 3, 4]                  // an array
+[0; 100]                      // 100 zeros
+a[i]                          // an element, checked
+a.len                         // 4, a usize
+[]i32                         // a slice for reading
+[]mut i32                     // a slice for reading and writing
+a[1..3]  a[1..]  a[..3]  a[..]   // slices of a: end not included
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+@entry fn main() -> i32 {
+    local days: [i32; 3] = [31, 28, 31]
+    days[1] = 29
+    println("{} of {}", days[1], days.len)
+    return 0
+}
+```
+
+```output
+29 of 3
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import println, Vec
+
+/// Takes any list of numbers that lie side by side.
+fn sum(list: []i64) -> i64 {
+    local out: i64 = 0
+    for x in list { out += *x }
+    return out
+}
+
+/// Changes the elements of the caller.
+fn clamp(list: []mut i64, highest: i64) {
+    for i in 0..list.len {
+        if list[i] > highest { list[i] = highest }
+    }
+}
+
+@entry fn main() -> i32 {
+    local fixed: [i64; 5] = [5, 10, 15, 20, 25]
+    println("{} {}", sum(fixed[..]), sum(fixed[1..3]))
+
+    clamp(fixed[3..], 18)                 // the last two only
+    println("{} {} {}", fixed[2], fixed[3], fixed[4])
+
+    local growing = Vec<i64>()
+    for i in 1..=4 { growing.push(i * i) }
+    println("{}", sum(&growing))          // a Vec lends its elements as a slice
+    println("{}", sum(growing.asSlice()[..2]))
+
+    local board: [[u8; 3]; 2] = [[0; 3]; 2]
+    board[1][2] = 7
+    println("{} rows of {}", board.len, board[0].len)
+    return 0
+}
+```
+
+```output
+75 25
+15 18 18
+30
+5
+2 rows of 3
+```
+
+## Which one to use
+
+| You have | Type |
+| --- | --- |
+| a number of values known when the program is written | `[T; N]` |
+| a list that grows, or whose length comes at run time | `Vec<T>` |
+| a parameter that only reads a list | `[]T` |
+| a parameter that changes elements but not the length | `[]mut T` |
+| bytes of text | `str` |
+
+## Rules
+
+- An index is a `usize`, starts at 0 and is checked: outside, the program panics with the file and the line. A constant index outside an array is an error of the build (`E0701`).
+- An array is a value: assigning or passing it copies all elements. Pass a slice of a large one.
+- An array does not become a slice by itself: write `a[..]`. A `Vec` does, with `&v`.
+- `a[i..j]` holds `j - i` elements. It copies nothing: a change of the array is seen in the slice.
+- A slice of a variable can be written, `[]mut T`; one of a `const` cannot. A `[]mut T` goes where a `[]T` is wanted, not the other way round.
+- A slice of a `[u8; N]` is a `str`.
+- `s.ptr` is the address of the first element and `s.len` the count.
+- A slice must not outlive what it looks at, and a `Vec` that grows moves its elements: take the slice again after a `push`.
+- A `Vec` has no `v[i]`. Read `*v.get(i)`, write `v.set(i, x)`, or take `v.asSlice()` or `v.asMutSlice()` once and index that.
+- `[value; N]` copies one value, so its type must not need drop. An array of `String` is written element by element, or is a `Vec<String>`.
+- An array without a value holds zeros: `local a: [i32; 8]`.
+
+## Mistakes
+
+An array given where a slice is wanted:
+
+```xlang fails=E0708
+fn first(list: []i32) -> i32 { return list[0] }
+
+@entry fn main() -> i32 {
+    local a: [i32; 2] = [0, 1]
+    return first(a)
+}
+```
+
+```xlang
+fn first(list: []i32) -> i32 { return list[0] }
+
+@entry fn main() -> i32 {
+    local a: [i32; 2] = [0, 1]
+    return first(a[..])
+}
+```
+
+Writing through a slice for reading:
+
+```xlang fails=E0716
+fn reset(list: []i32) { list[0] = 0 }
+
+@entry fn main() -> i32 {
+    local a: [i32; 2] = [5, 1]
+    reset(a[..])
+    return a[0]
+}
+```
+
+```xlang
+fn reset(list: []mut i32) { list[0] = 0 }
+
+@entry fn main() -> i32 {
+    local a: [i32; 2] = [5, 1]
+    reset(a[..])
+    return a[0]
+}
+```
+
+An index outside:
+
+```xlang exit=134
+from "std" import println
+
+@entry fn main() -> i32 {
+    local a: [i32; 3] = [1, 2, 3]
+    local i: usize = 3
+    println("{}", a[i])
+    return 0
+}
+```
+
+```output
+panic: array index out of bounds
+  at main (main.xl:6)
+```
+
+## Related
+
+[`std/collections`](/std/reference/collections/) with `Vec`, sorting and searching, [Strings](/language/strings/), [Control flow](/language/control-flow/)

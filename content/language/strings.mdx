@@ -1,0 +1,220 @@
+---
+title: Strings
+description: str, String, characters, escapes, raw and multi-line text, slicing, formatting and building text.
+---
+
+There are two types for text. `str` looks at text that lives elsewhere, and `String` owns text that can grow.
+
+| | `str` | `String` |
+| --- | --- | --- |
+| What it is | an address and a length | a class of the standard library |
+| Written as | `"text"` | `String("text")` |
+| Owns its bytes | no | yes, and frees them |
+| Can change | no | yes: `append`, `push`, `clear` |
+| Length in bytes | `s.len` | `s.length()` |
+| Use it for | parameters, constants | fields, results, text that is built |
+
+A `String` is given where a `str` is expected with `&name`.
+
+## Form
+
+```xlang fragment
+"line one\nline two"      // escapes: \n \t \r \0 \\ \" \' \x1b
+r"C:\new\table"           // raw: no escapes
+r#"<a href="x">"#         // raw, with quotes inside
+"""                       // several lines; the closing quotes set the margin
+    first line
+    second line
+    """
+b'A'                      // one byte, a u8
+text[0]   text[1..4]      // a byte; a part of the text, not a copy
+```
+
+## Smallest example
+
+```xlang
+from "std" import println, String
+
+fn greet(name: str) { println("Hello, {}!", name) }
+
+@entry fn main() -> i32 {
+    greet("Ada")
+    local owned = String("Grace")
+    greet(&owned)
+    return 0
+}
+```
+
+```output
+Hello, Ada!
+Hello, Grace!
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import format, println, String, Vec
+
+/// "ada lovelace" becomes "Ada Lovelace".
+fn titleCase(text: str) -> String {
+    local out = String()
+    local start = true
+    for b in text {                             // b is a u8
+        local small = b >= b'a' && b <= b'z'
+        out.push(start && small ? b - 32 : b)
+        start = b == b' '
+    }
+    return out
+}
+
+@entry fn main() -> i32 {
+    println("{}", titleCase("ada lovelace"))
+
+    local line = String("name=Ada;age=36")
+    local parts: Vec<String> = line.split(";")
+    for part in parts {
+        local at = part.find("=")               // an i64, -1 when it is not there
+        local text = part.asStr()
+        println("{} is {}", text[..at as usize], text[at as usize + 1..])
+    }
+
+    local report = String()
+    report.append("total: ")
+    report.append(format("{:.2} EUR", 12.5))
+    println("{} ({} bytes)", &report, report.length())
+
+    const QUERY = """
+        select name
+          from users
+        """
+    println("{}", QUERY)
+    return 0
+}
+```
+
+```output
+Ada Lovelace
+name is Ada
+age is 36
+total: 12.50 EUR (16 bytes)
+select name
+  from users
+```
+
+## Formatting
+
+`print`, `println` and `format` take a text with places, `{}`, and one argument for each. `print` adds no line break. `format` returns a `String`.
+
+| Place | Meaning | Example | Result |
+| --- | --- | --- | --- |
+| `{}` | as the type writes itself | `42` | `42` |
+| `{:5}` | at least 5 wide | `42` | `   42` |
+| `{:<5}` `{:>5}` `{:^5}` | left, right, in the middle | `ab` | `ab   ` |
+| `{:*^7}` | filled with `*` | `ab` | `**ab***` |
+| `{:05}` | filled with zeros | `42` | `00042` |
+| `{:+}` | with a sign | `42` | `+42` |
+| `{:x}` `{:X}` `{:b}` `{:o}` | hexadecimal, binary, octal | `255` | `ff` |
+| `{:#x}` | with `0x` | `255` | `0xff` |
+| `{:.2}` | two digits after the point | `3.14159` | `3.14` |
+| `{:e}` | with an exponent | `1500.0` | `1.5e+03` |
+| `{{` `}}` | a brace, in a text that has arguments | | `{` `}` |
+
+```xlang
+from "std" import println
+
+@entry fn main() -> i32 {
+    println("[{:5}] [{:<5}] [{:^5}] [{:*^7}]", 42, "ab", "ab", "ab")
+    println("{:05} {:+} {:x} {:#x} {:b}", 42, 42, 255, 255, 5)
+    println("{:.2} {} {:e}", 3.14159, 0.1, 1500.0)
+    println("{{{}}}", 7)
+    return 0
+}
+```
+
+```output
+[   42] [ab   ] [ ab  ] [**ab***]
+00042 +42 ff 0xff 101
+3.14 0.1 1.500000e+03
+{7}
+```
+
+- The number of places and the number of arguments must be equal, or the program panics.
+- A `u8` prints as a number. To print a character, append it to a `String` with `push`, or print a slice of length 1.
+- A type of your own prints with `{}` when it implements `Display`. `@derive(display)` writes that `impl`: see [Attribute functions](/language/attribute-functions/).
+
+## Rules
+
+- `text[i]` is a byte, not a letter. `"é".len` is 2. Letters beyond ASCII are read with the functions of [`std/str`](/std/reference/str/), module `unicode`.
+- `text[a..b]` goes from `a` up to, not including, `b`. It copies nothing. An index outside the text panics.
+- A `str` cannot be written through (`E0716`).
+- `==` compares the bytes of two `str`. For two `String` write `a.equals(&b)`, or `a.asStr() == b.asStr()`.
+- `+` joins only constant strings. At run time use `append` or `format`.
+- A `str` must not outlive the text it looks at. A `str` of a local `String` is not returned: return the `String`.
+- A `String` moves like every type that owns something. `clone()` copies it.
+- Text to number: `toI64(&text, &out)`, `toU64` and `toF64` take a `String` and return `false` when it holds no number. Number to text: `format("{}", n)`.
+- C wants a zero at the end: `text.cstr()` of a `String` is a `*u8` with one.
+
+## Mistakes
+
+Joining with `+`:
+
+```xlang fails=E0709
+from "std" import println, String
+
+@entry fn main() -> i32 {
+    local name = "Ada"
+    println("{}", "Hello " + name)
+    return 0
+}
+```
+
+```xlang
+from "std" import format, println
+
+@entry fn main() -> i32 {
+    local name = "Ada"
+    println("{}", format("Hello {}", name))
+    return 0
+}
+```
+
+```output
+Hello Ada
+```
+
+Returning a view of a local text:
+
+```xlang fails=E0767
+from "std" import println, String
+
+fn make() -> str {
+    local text = String("temporary")
+    return &text
+}
+
+@entry fn main() -> i32 {
+    println("{}", make())
+    return 0
+}
+```
+
+```xlang
+from "std" import println, String
+
+fn make() -> String {
+    return String("kept")
+}
+
+@entry fn main() -> i32 {
+    println("{}", make())
+    return 0
+}
+```
+
+```output
+kept
+```
+
+## Related
+
+[`std/str`](/std/reference/str/), [Arrays and slices](/language/arrays-and-slices/), [Lending](/language/lending/)

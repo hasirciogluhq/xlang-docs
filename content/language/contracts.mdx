@@ -1,0 +1,183 @@
+---
+title: Contracts and proofs
+description: Conditions a function asks for and promises, checked while the program runs or proved for every input.
+---
+
+A **contract** writes down what a function needs and what it guarantees. The program checks it while it runs. `xlc --verify` goes further: it proves that no input breaks it, or shows one that does.
+
+## Form
+
+```xlang fragment
+fn name(a: i32) -> i32
+    requires a > 0                  // true when the function begins
+    ensures result >= a             // true when it returns; `result` is what it returns
+{ return a }
+
+while i < n
+    invariant s >= 0                // true before every round
+    decreases n - i                 // gets smaller each round, never below 0
+{ }
+
+class Account {
+    invariant self.balance >= 0     // true after init and after every method
+}
+
+old(x)                              // in `ensures`: the value at the beginning
+forall i in 0..n { a[i] > 0 }       // true for every i
+exists i in 0..n { a[i] == key }    // true for at least one
+ghost fn sorted(a: []i32) -> bool { }  // a function only contracts may call
+@proof fn name() { }                // a proof
+```
+
+## Smallest example
+
+```xlang exit=134
+from "std" import println
+
+fn percent(part: i32, whole: i32) -> i32
+    requires whole > 0
+    ensures result >= 0
+{
+    return part * 100 / whole
+}
+
+@entry fn main() -> i32 {
+    println("{}", percent(1, 4))
+    println("{}", percent(1, 0))
+    return 0
+}
+```
+
+```output sample
+25
+panic: requires whole > 0 (main.xl:4)
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import println
+
+ghost fn ascending(a: []i32) -> bool {
+    return forall i in 1..a.len { a[i - 1] <= a[i] }
+}
+
+/// The place of `key` in a sorted list, or -1.
+fn find(a: []i32, key: i32) -> i64
+    requires ascending(a)
+    ensures result < 0 ? forall i in 0..a.len { a[i] != key } : a[result as usize] == key
+{
+    local low: usize = 0
+    local high = a.len
+    while low < high
+        invariant high <= a.len
+        decreases high - low
+    {
+        local middle = low + (high - low) / 2
+        if a[middle] == key { return middle as i64 }
+        if a[middle] < key { low = middle + 1 } else { high = middle }
+    }
+    return -1
+}
+
+class Account {
+    invariant self.cents >= 0
+    cents: i64
+
+    fn init(self) { self.cents = 0 }
+
+    fn add(self, amount: i64)
+        requires amount > 0
+        ensures self.cents == old(self.cents) + amount
+    {
+        self.cents += amount
+    }
+}
+
+@entry fn main() -> i32 {
+    local list: [i32; 5] = [2, 3, 5, 7, 11]
+    println("{} {}", find(list[..], 7), find(list[..], 8))
+    local a = Account()
+    a.add(500)
+    println("{}", a.cents)
+    return 0
+}
+```
+
+```output
+3 -1
+500
+```
+
+## Proofs
+
+A `@proof` function describes a statement about all inputs. `__builtin_any<T>()` stands for every value of `T`, `assume` leaves out what does not count.
+
+```xlang verify title="middle.xl"
+from "std" import assert
+
+@proof fn middleLiesBetween() {
+    local a = __builtin_any<u32>()
+    local b = __builtin_any<u32>()
+    assume(a <= b)
+    local middle = a + (b - a) / 2
+    assert!(a <= middle && middle <= b)
+}
+
+/// A plain function with `ensures` is proved too, without a `@proof`.
+fn clamp(x: i32, low: i32, high: i32) -> i32
+    requires low <= high
+    ensures result >= low && result <= high
+{
+    if x < low { return low }
+    return x > high ? high : x
+}
+```
+
+```sh
+xlc middle.xl --verify $(xl env --flags)
+```
+
+The famous mistake `(a + b) / 2` is found at once: the proof fails and prints values of `a` and `b` whose sum does not fit.
+
+A proof covers more than its `assert!`: no overflow of `+ - *`, no division by zero, no index outside, no access through `nil` or to freed memory.
+
+## Rules
+
+- The clauses stand between the signature and the body, each on its own line, in any order.
+- A broken clause panics with the clause and its place. `--contracts=off` leaves all of them out.
+- `old(e)` stands only in `ensures`.
+- A clause must not change anything.
+- `requires`, `ensures`, `invariant`, `decreases` and `ghost` are ordinary names elsewhere.
+- `@proof` functions take and return nothing, and no code calls them. An ordinary build leaves them out.
+- A proof runs loops up to 32 rounds. A longer one needs an `invariant`, or `@unwind(N)` on the proof.
+- A proof is reported as held only when it is complete. One that cannot be decided says so (`E0797`); one that fails is `E0796`, with values.
+- For arithmetic that means to wrap, write `__builtin_wrappingAdd`, `__builtin_wrappingSub` or `__builtin_wrappingMul`: a proof takes `+` that overflows for a mistake.
+
+## Mistakes
+
+A contract the caller breaks is a mistake of the caller. Test the input first, or return a [`Result`](/language/results/):
+
+```xlang
+from "std" import println
+
+fn percent(part: i32, whole: i32) -> i32
+    requires whole > 0
+{
+    return part * 100 / whole
+}
+
+@entry fn main() -> i32 {
+    local whole = 0
+    if whole > 0 { println("{}", percent(1, whole)) } else { println("nothing to divide") }
+    return 0
+}
+```
+
+```output
+nothing to divide
+```
+
+## Related
+
+[`xlc --verify`](/compiler/verify/), [Tests](/language/tests/), [Panics](/language/panics/)

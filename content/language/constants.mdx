@@ -1,0 +1,123 @@
+---
+title: Constants and compile-time calls
+description: const, tables computed by functions while the program is compiled, and what such a function may do.
+---
+
+A `const` is a value that is known when the program is compiled. Its value may be computed by a function: the compiler runs that function and stores the result.
+
+## Form
+
+```xlang fragment
+const NAME = 3                       // takes the type of the place it is used
+const NAME: u16 = 3                  // always a u16
+const TEXT = "a" + "b"               // strings are joined with +
+const TABLE: [u32; 256] = make()     // a function runs while compiling
+staticAssert(sizeOf(Header) == 16)   // the build fails when it is false
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+const SIDE = 4
+const CELLS = SIDE * SIDE
+
+@entry fn main() -> i32 {
+    local grid: [u8; CELLS] = [0; CELLS]
+    println("{}", grid.len)
+    return 0
+}
+```
+
+```output
+16
+```
+
+## A real example
+
+A table for a checksum, computed once by the compiler:
+
+```xlang title="main.xl"
+from "std" import println
+
+fn crcTable() -> [u32; 256] {
+    local table: [u32; 256] = [0; 256]
+    for i in 0..256 {
+        local c = i as u32
+        for _ in 0..8 { c = c & 1 != 0 ? (c >> 1) ^ 0xEDB88320 : c >> 1 }
+        table[i] = c
+    }
+    return table
+}
+
+const TABLE: [u32; 256] = crcTable()
+staticAssert(sizeOf([u32; 256]) == 1024)
+
+const HOST = "example.com"
+const URL = "https://" + HOST + "/api"
+
+fn crc32(text: str) -> u32 {
+    local c: u32 = 0xFFFFFFFF
+    for b in text { c = TABLE[((c ^ b as u32) & 0xFF) as usize] ^ (c >> 8) }
+    return ~c
+}
+
+@entry fn main() -> i32 {
+    println("{:x}", crc32("123456789"))
+    println("{}", URL)
+    return 0
+}
+```
+
+```output
+cbf43926
+https://example.com/api
+```
+
+## Rules
+
+- A `const` without a type stands for its value: `const N = 3` fits an `i32`, a `u8` and an `f64`.
+- A value that does not fit is an error, not a wrapped number (`E0707`).
+- A `const` may use others, also later ones and those of other files. A circle is `E0715`.
+- A `const` cannot be changed, and `&` of a number that is a `const` is not possible.
+- The first value of a `global`, the length of an array and a default value of a parameter are constants too.
+- `+` joins texts only in a constant.
+
+A function that runs while compiling may use loops, structs, `Vec`, `String` and other functions. It may not:
+
+- call the system: no files, no output, no time;
+- call a `declare fn`, or use inline assembly;
+- read or write a `global` that is not `const`;
+- return something that needs drop: return an array or a `str`, not a `Vec`;
+- run without end: there is a limit of steps.
+
+A panic in it is an error of the build, with the place.
+
+## Mistakes
+
+A value that is known only at run time:
+
+```xlang fails
+fn size() -> usize { return 3 }
+
+@entry fn main() -> i32 {
+    local n = size()
+    local list: [i32; n] = [0; n]
+    return list[0]
+}
+```
+
+```xlang
+const SIZE: usize = size()
+fn size() -> usize { return 3 }
+
+@entry fn main() -> i32 {
+    local list: [i32; SIZE] = [0; SIZE]
+    return list[0]
+}
+```
+
+## Related
+
+[Variables, constants, globals](/language/variables/), [Conditional compilation](/language/conditional/), [Macros](/language/macros/)

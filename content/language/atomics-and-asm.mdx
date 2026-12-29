@@ -1,0 +1,114 @@
+---
+title: Atomics, assembly, system calls
+description: Memory shared between threads, single machine instructions, and calls into the system without a library.
+---
+
+These forms are for libraries, drivers and kernels. In a program, use `Mutex` and channels of [`std/thread`](/std/reference/thread/) instead of atomics.
+
+## Atomics
+
+```xlang fragment
+__builtin_atomicLoad(p, order) -> T
+__builtin_atomicStore(p, value, order)
+__builtin_atomicAdd(p, value, order) -> T            // gives the old value
+__builtin_atomicXchg(p, value, order) -> T           // gives the old value
+__builtin_atomicCas(p, expected, value, order) -> T  // gives the old value; it worked when that is `expected`
+__builtin_fence(order)
+```
+
+`p` is a `*T` of an integer of 8 to 64 bits, a `bool` or a pointer. The order is one of `MemoryOrder.relaxed`, `acquire`, `release`, `acq_rel`, `seqCst`. When you are not sure, take `seqCst`.
+
+```xlang title="main.xl"
+from "std" import println
+import * as thread from "std/thread"
+
+global hits: u32 = 0
+
+fn count(arg: *void) {
+    for _ in 0..10000 { __builtin_atomicAdd(&hits, 1, MemoryOrder.relaxed) }
+}
+
+@entry fn main() -> i32 {
+    local a = thread.threadStart(count, nil)
+    local b = thread.threadStart(count, nil)
+    thread.threadJoin(a)
+    thread.threadJoin(b)
+    println("{}", __builtin_atomicLoad(&hits, MemoryOrder.seqCst))
+
+    local old = __builtin_atomicCas(&hits, 20000, 1, MemoryOrder.seqCst)
+    println("{} {}", old, hits)
+    return 0
+}
+```
+
+```output
+20000
+20000 1
+```
+
+Reading a register of a device uses the same: `__builtin_atomicLoad(address as *u32, MemoryOrder.relaxed)` is never removed, joined or moved over another. xlang has no `volatile`.
+
+## Assembly
+
+```xlang fragment
+__builtin_asm("template", in(reg) x, out(reg) y, inout(reg) z, clobber("x9"))
+```
+
+| Operand | Meaning |
+| --- | --- |
+| `in(reg) value` | a value in some register; `{0}`, `{1}` in the text name the operands in order |
+| `out(reg) place` | a register whose value is stored in `place` afterwards |
+| `inout(reg) place` | both |
+| `in("x0") value` | in this register |
+| `in(sym) name` | the address of a function or a global, in a `@naked` function |
+| `clobber("x9")` | a register the text changes |
+| `options(nomem)` `options(noreturn)` | it touches no memory; it does not come back |
+
+```xlang title="main.xl"
+from "std" import println
+
+fn addWithAsm(a: u64, b: u64) -> u64 {
+    local out: u64 = 0
+#if arch == "aarch64"
+    __builtin_asm("add {0}, {1}, {2}", out(reg) out, in(reg) a, in(reg) b)
+#elif arch == "x86_64"
+    out = a
+    __builtin_asm("add {0}, {1}", inout(reg) out, in(reg) b)
+#else
+    out = a + b
+#endif
+    return out
+}
+
+@entry fn main() -> i32 {
+    println("{}", addWithAsm(40, 2))
+    return 0
+}
+```
+
+```output
+42
+```
+
+- Lines are separated with `\n`. Labels are numbers: `1:` with `b 1b` back and `b 1f` forward.
+- x86 is written in the Intel form: the target first.
+- The assembler is part of xlc and knows the usual instructions, those for the system included. An unknown one is an error of the build (`E0714`), not of the program.
+- A function marked `@naked` consists of its assembly alone, without a frame.
+
+## System calls
+
+`syscall(number, a, b, ...)` takes up to six arguments and gives an `isize`. The numbers belong to the system and the CPU.
+
+```xlang title="main.xl" target=x86_64-unknown-linux-gnu
+@entry fn main() -> i32 {
+    local text = "hello\n"
+    syscall(1, 1, text.ptr, text.len)      // write(1, text, len)
+    return 0
+}
+```
+
+`syscall` is not there on Windows, whose numbers change with each version: declare a function of `ntdll` or `kernel32`.
+
+## Related
+
+[`std/thread`](/std/reference/thread/), [`std/cpu`](/std/reference/cpu/), [Bare metal](/guides/bare-metal/), [Builtins](/language/builtins/)

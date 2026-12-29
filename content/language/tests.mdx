@@ -1,0 +1,118 @@
+---
+title: Tests
+description: Test functions beside the code they check, and how to run them.
+---
+
+A function marked `@test` is a test. It stands in the file it tests, so it may call private functions, and it is not part of the finished program.
+
+## Form
+
+```xlang fragment
+from "std" import assert
+
+@test fn whatItChecks() {
+    assert!(condition)
+    assert!(condition, "text shown when it fails")
+}
+```
+
+## Smallest example
+
+```xlang test title="add.xl"
+from "std" import assert
+
+fn add(a: i32, b: i32) -> i32 { return a + b }
+
+@test fn addsTwoNumbers() {
+    assert!(add(2, 3) == 5)
+}
+```
+
+```sh
+xl test add.xl
+```
+
+## A real example
+
+```xlang test title="slug.xl"
+from "std" import String
+
+/// "Hello World" becomes "hello-world".
+export fn slug(text: str) -> String {
+    local out = String()
+    for b in text {
+        if b >= b'A' && b <= b'Z' { out.push(b + 32) }
+        else if isLetterOrDigit(b) { out.push(b) }
+        else if out.length() > 0 && !out.endsWith("-") { out.push(b'-') }
+    }
+    return out
+}
+
+fn isLetterOrDigit(b: u8) -> bool {
+    return b >= b'a' && b <= b'z' || b >= b'0' && b <= b'9'
+}
+
+@test fn slugLowersAndJoins() {
+    assert!(slug("Hello World").equals("hello-world"))
+    assert!(slug("a  b").equals("a-b"), "two blanks give one dash")
+}
+
+@test fn slugOfNothing() {
+    assert!(slug("").length() == 0)
+    assert!(slug("  ").length() == 0)
+}
+
+@test fn digitsStay() {
+    assert!(isLetterOrDigit(b'7'))
+    assert!(!isLetterOrDigit(b'!'))
+}
+```
+
+## Rules
+
+- A test takes nothing, returns nothing and has no type parameters (`E0790`).
+- `assert!` is a macro of `std`. Any import from `"std"` brings it; a file without one writes `from "std" import assert`.
+- It passes when it ends, and fails when it panics: a failed `assert!`, an `unwrap` of nothing, an index outside.
+- A failed test does not stop the others.
+- `xl test` runs every test of the project. `xl test FILE` runs those of one file and the files it imports. `xl test NAME` runs the tests whose name contains `NAME`.
+- The tests of a file run in the order they are written.
+- Code between `#if test` and `#endif` is compiled for tests only: helpers, imports.
+- Test functions are not compiled into an ordinary build.
+- A test may use everything a program may: files, threads, `try`.
+
+To check that something panics:
+
+```xlang test
+from "std" import assert
+
+fn half(n: i32) -> i32 {
+    if n % 2 != 0 { panic("odd") }
+    return n / 2
+}
+
+@test fn halfRefusesOddNumbers() {
+    local refused = false
+    try { half(3) } catch { refused = true }
+    assert!(refused)
+}
+```
+
+## Mistakes
+
+A test with a result:
+
+```xlang fails=E0790
+@test fn works() -> bool { return 1 + 1 == 2 }
+
+@entry fn main() -> i32 { return 0 }
+```
+
+```xlang test
+from "std" import assert
+
+@test fn works() { assert!(1 + 1 == 2) }
+```
+
+## Related
+
+[`xl test`](/xl/test/), [Contracts and proofs](/language/contracts/), [`std/testing`](/std/reference/testing/)

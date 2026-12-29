@@ -1,0 +1,179 @@
+---
+title: Functions
+description: Parameters, results, default values, overloads, any number of arguments, function values and functions that never return.
+---
+
+## Form
+
+```xlang fragment
+fn name(a: i32, b: str) -> i32 { return a }     // with a result
+fn name(a: i32) { }                             // without one
+fn name(a: i32, b: i32 = 10) { }                // a default value
+fn name<T>(value: T) -> T { return value }      // for every type
+fn name(..args) { }                             // any number of arguments
+fn name() -> never { panic("x") }               // does not come back
+export fn name() { }                            // other files may import it
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+fn add(a: i32, b: i32) -> i32 {
+    return a + b
+}
+
+@entry fn main() -> i32 {
+    println("{}", add(2, 3))
+    return 0
+}
+```
+
+```output
+5
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import println, String
+
+/// Writes `text` in a line of `width` signs. The last two parameters have default values.
+fn center(text: str, width: usize = 11, fill: u8 = b'.') -> String {
+    local out = String()
+    if text.len >= width { return String(text) }
+    local left = (width - text.len) / 2
+    for _ in 0..left { out.push(fill) }
+    out.append(text)
+    while out.length() < width { out.push(fill) }
+    return out
+}
+
+/// Two results: a tuple.
+fn minMax(list: []i32) -> (i32, i32) {
+    local low = list[0]
+    local high = list[0]
+    for x in list {
+        if *x < low { low = *x }
+        if *x > high { high = *x }
+    }
+    return (low, high)
+}
+
+/// Changes the variable of the caller: it takes an address.
+fn double(x: *i32) { *x *= 2 }
+
+// Overloads: one name, other parameter types.
+fn area(side: i32) -> i32 { return side * side }
+fn area(w: i32, h: i32) -> i32 { return w * h }
+
+/// Any number of arguments of any type.
+fn total(..numbers) -> i64 {
+    local sum: i64 = 0
+    for n in numbers { sum += n as i64 }
+    return sum
+}
+
+/// Takes a function.
+fn twice(f: fn(i32) -> i32, x: i32) -> i32 { return f(f(x)) }
+fn addThree(x: i32) -> i32 { return x + 3 }
+
+@entry fn main() -> i32 {
+    println("{} {}", center("mid"), center("mid", 7, b'-'))
+    local values: [i32; 3] = [4, 9, 2]
+    local (low, high) = minMax(values[..])
+    println("{} {}", low, high)
+    local n = 21
+    double(&n)
+    println("{}", n)
+    println("{} {}", area(3), area(3, 4))
+    println("{}", total(1, 2 as u8, 3 as i64))
+    println("{}", twice(addThree, 1))
+    return 0
+}
+```
+
+```output
+....mid.... --mid--
+2 9
+42
+9 12
+6
+7
+```
+
+## Rules
+
+**Parameters**
+
+- A parameter always has a type. Two parameters of one type are written `a: i32, b: i32`.
+- An argument is a copy, or a [move](/language/ownership/) when its type needs drop. To let a function change a variable, or read a large one, pass its address: `f(&x)` with `x: *T`.
+- Arguments go by their place. Names at the call, `f(width: 3)`, do not exist.
+- A default value is a constant. Only the last parameters may have one, and a call leaves out arguments only from the end.
+- A default value cannot be given in a closure, an operator, an interface or its `impl`, or for a parameter whose type is a type parameter (`E0769`).
+
+**Results**
+
+- A function with `->` ends every path in `return value` (`E0764`). The last expression is not returned by itself.
+- A function without `->` returns nothing. `return` alone leaves it early.
+- Several results are a tuple.
+- `-> never` says that the function does not come back: it exits, panics or loops for ever. Code after a call of it is not reached.
+
+**Overloads**
+
+- Functions of one name must differ in the number or the types of their parameters.
+- An exact fit wins, then a conversion that loses nothing. When two fit equally well, the call is `E0403`: convert an argument with `as`.
+- A plain function wins over a generic one that fits equally well.
+
+**Any number of arguments**
+
+- `..args` is the last parameter. `args.len` is the count, `for a in args { }` runs once per argument with the type of that argument, and `f(..args)` passes them on.
+- It is not a value: it cannot be stored or indexed.
+- The function is compiled once for each list of types it is called with.
+
+**Function values**
+
+- The type is `fn(i32, str) -> bool`. The name of a function is a value of it, and so is a [closure](/language/closures/) that captures nothing.
+- `fn(c)(i32)` is the type of a function that C calls: see [External code](/language/external-code/).
+
+## Mistakes
+
+A path without `return`:
+
+```xlang fails=E0764
+fn sign(x: i32) -> i32 {
+    if x > 0 { return 1 }
+    if x < 0 { return -1 }
+}
+
+@entry fn main() -> i32 { return sign(0) }
+```
+
+```xlang
+fn sign(x: i32) -> i32 {
+    if x > 0 { return 1 }
+    if x < 0 { return -1 }
+    return 0
+}
+
+@entry fn main() -> i32 { return sign(0) }
+```
+
+A wrong number of arguments:
+
+```xlang fails=E0710
+fn area(w: i32, h: i32) -> i32 { return w * h }
+
+@entry fn main() -> i32 { return area(3) }
+```
+
+```xlang exit=9
+fn area(w: i32, h: i32) -> i32 { return w * h }
+
+@entry fn main() -> i32 { return area(3, 3) }
+```
+
+## Related
+
+[Closures](/language/closures/), [Generics](/language/generics/), [Tuples](/language/tuples/), [Classes](/language/classes/) for methods

@@ -1,0 +1,115 @@
+---
+title: defer
+description: A statement that runs when the block ends, on every way out.
+---
+
+`defer` keeps a statement for the end of the block. Use it for what has no `drop`: a pointer from `new`, a handle of a C library, a flag to set back.
+
+## Form
+
+```xlang fragment
+defer statement
+defer { several statements }
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+@entry fn main() -> i32 {
+    defer println("last")
+    println("first")
+    return 0
+}
+```
+
+```output
+first
+last
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import println
+
+global depth: i32 = 0
+
+struct Buffer { size: i32 }
+
+fn work(fail: bool) -> i32 {
+    depth += 1
+    defer depth -= 1
+
+    local buffer = new Buffer { size: 64 }
+    defer delete buffer                    // freed on both returns
+
+    for i in 0..2 {
+        defer println("end of round {}", i)
+        println("round {}", i)
+    }
+
+    if fail { return -1 }
+    return buffer.size
+}
+
+@entry fn main() -> i32 {
+    println("{}", work(true))
+    println("{}", work(false))
+    println("depth {}", depth)
+    return 0
+}
+```
+
+```output
+round 0
+end of round 0
+round 1
+end of round 1
+-1
+round 0
+end of round 0
+round 1
+end of round 1
+64
+depth 0
+```
+
+## Rules
+
+- It runs at the end of the **block** it stands in, not of the function. In a loop it runs each round.
+- Several run in the opposite order: the last one first. Drops of variables stand in the same order.
+- It runs on every way out: the end, `return`, `break`, `continue`, `?`, and a panic that a `try` catches.
+- The value of a `return` is computed before the deferred statements run.
+- The statement sees the variables as they are at the end, not as they were at the `defer`.
+- A `defer` that is not reached does not run.
+- It cannot leave the block: `return`, `break` and `continue` out of it are errors.
+- A type of your own that must always clean up should have a [`drop`](/language/classes/): nobody can forget it then.
+
+## Mistakes
+
+Expecting it to run at the end of the function:
+
+```xlang
+from "std" import println
+
+@entry fn main() -> i32 {
+    if true {
+        defer println("cleaned")      // runs when the `if` ends
+        println("in the if")
+    }
+    println("after the if")
+    return 0
+}
+```
+
+```output
+in the if
+cleaned
+after the if
+```
+
+## Related
+
+[Ownership](/language/ownership/), [Pointers and memory](/language/pointers/), [Panics](/language/panics/)

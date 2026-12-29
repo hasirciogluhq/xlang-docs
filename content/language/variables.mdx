@@ -1,0 +1,134 @@
+---
+title: Variables
+description: local and global variables, their types, their start values, assignment and scope.
+---
+
+A variable inside a function is declared with `local`. A variable of the whole program is declared with `global` at the top of a file. Both can be changed. For a value that never changes, use a [constant](/language/constants/).
+
+## Form
+
+```xlang fragment
+local name = value            // the type comes from the value
+local name: Type = value      // the type is written
+local name: Type              // no value yet
+local (a, b) = pair           // takes a tuple apart
+global name: Type = constant  // at the top of a file, always with a type
+global name: Type             // starts as zero
+```
+
+`local name := value` is the same as `local name = value`.
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+@entry fn main() -> i32 {
+    local age = 36
+    age += 1
+    println("{}", age)
+    return 0
+}
+```
+
+```output
+37
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import println, String
+
+global calls: i64 = 0
+
+fn next() -> i64 {
+    calls += 1
+    return calls * 10
+}
+
+@entry fn main() -> i32 {
+    local first = next()              // i64, from the function
+    local small: u8 = 200             // u8, as written
+    local ratio = 0.5                 // f64
+    local name = String("Ada")        // String
+    local ready = false               // bool
+    local grid: [i32; 3] = [0; 3]     // three zeros
+
+    if first == 10 {
+        local note = "ten"            // visible in this block only
+        ready = true
+        println("{}", note)
+    }
+    grid[1] = small as i32
+    println("{} {} {} {} {}", first, ratio, &name, ready, grid[1])
+    println("next was called {} time", calls)
+    return 0
+}
+```
+
+```output
+ten
+10 0.5 Ada true 200
+next was called 1 time
+```
+
+## Rules
+
+- A `local` needs a value or a type. With both, the value must fit the type.
+- An integer literal gives an `i32`, one that does not fit gives an `i64`. A literal with a point gives an `f64`. A text in quotes gives a `str`.
+- A `local` lives until the end of its block, `{ ... }`. When its type has a `drop`, the value is dropped there.
+- A `local` without a value may be read only after a value was stored. `local x: i32` followed by `println("{}", x)` is reported.
+- A `global` has a type. Its value is a constant: a literal, a `const`, or a call that runs at build time. Without a value it is zero.
+- A `global` cannot hold a type that needs drop, such as `String` or `Vec` (`E0721`). Keep such a value in a `local` of `main` and pass its address, or keep a pointer made with `new`.
+- A `global` is seen by all threads. Use an [atomic operation](/language/atomics-and-asm/) or a `Mutex` when more than one thread writes it.
+- An assignment is a statement: `x = 1`, `x += 1`, `x++`, `x--`. It has no value, so `y = x = 1` does not exist.
+- The compound assignments are `+= -= *= /= %= &= |= ^= <<= >>=`.
+- The value is computed before anything is stored, so `p = Point { x: p.y, y: p.x }` swaps the two.
+- A name in an inner block may be the same as one outside; the inner one is used there.
+
+## Mistakes
+
+A global without a type:
+
+```xlang fails
+global limit = 10
+
+@entry fn main() -> i32 { return limit }
+```
+
+```xlang exit=10
+global limit: i32 = 10
+
+@entry fn main() -> i32 { return limit }
+```
+
+A global that owns memory:
+
+```xlang fails=E0721
+from "std" import String
+
+global title: String
+
+@entry fn main() -> i32 { return 0 }
+```
+
+```xlang
+from "std" import println, String
+
+fn show(title: *String) { println("{}", title) }
+
+@entry fn main() -> i32 {
+    local title = String("Report")
+    show(&title)
+    return 0
+}
+```
+
+```output
+Report
+```
+
+## Related
+
+[Constants](/language/constants/), [Numbers](/language/numbers/), [Ownership](/language/ownership/), [Thread-local variables](/language/thread-local/)

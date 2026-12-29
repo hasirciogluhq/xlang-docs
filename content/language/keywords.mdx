@@ -1,0 +1,106 @@
+---
+title: Keywords and symbols
+description: Every reserved word, every word with a meaning in one place only, and every symbol.
+---
+
+## Reserved words
+
+None of these can be the name of a variable, a function, a field or a type.
+
+| Word | Meaning | Page |
+| --- | --- | --- |
+| `as` | converts a value; renames an import | [Numbers](/language/numbers/), [Modules](/language/modules/) |
+| `break` | leaves a loop | [Control flow](/language/control-flow/) |
+| `case` | an arm of a `switch` | [switch](/language/switch/) |
+| `catch` | runs when the `try` before it panicked | [Panics](/language/panics/) |
+| `class` | a type with `init` and `drop` | [Classes](/language/classes/) |
+| `const` | a value known when compiling | [Constants](/language/constants/) |
+| `continue` | goes to the next round of a loop | [Control flow](/language/control-flow/) |
+| `declare` | something that is defined elsewhere | [External code](/language/external-code/) |
+| `default` | the arm of a `switch` for everything else | [switch](/language/switch/) |
+| `defer` | runs a statement when the block ends | [defer](/language/defer/) |
+| `define` | a constant that `#if` can read | [Conditional compilation](/language/conditional/) |
+| `delete` | ends an object made with `new` | [Pointers](/language/pointers/) |
+| `do` | a loop that tests at its end | [Control flow](/language/control-flow/) |
+| `else` | the other branch of an `if` | [Control flow](/language/control-flow/) |
+| `enum` | a type that is one of several variants | [Enums](/language/enums/) |
+| `except` | leaves names out of `export * from` | [Modules](/language/modules/) |
+| `export` | makes a name visible to other files | [Modules](/language/modules/) |
+| `false` `true` | the two values of `bool` | [Variables](/language/variables/) |
+| `fn` | a function, and the type of one | [Functions](/language/functions/) |
+| `for` | a loop over a range or a list | [Control flow](/language/control-flow/) |
+| `from` | the source of an import | [Modules](/language/modules/) |
+| `global` | a variable of the whole program | [Variables](/language/variables/) |
+| `if` | runs code under a condition | [Control flow](/language/control-flow/) |
+| `impl` | methods of a type | [Structs](/language/structs/), [Interfaces](/language/interfaces/) |
+| `import` | uses names of another file | [Modules](/language/modules/) |
+| `interface` | a set of methods | [Interfaces](/language/interfaces/) |
+| `local` | a variable | [Variables](/language/variables/) |
+| `new` | makes an object on the heap | [Pointers](/language/pointers/) |
+| `override` | replaces a virtual method | [Classes](/language/classes/) |
+| `register` | gives the compiler a function for a role | [Runtime roles](/language/roles/) |
+| `return` | leaves a function with its result | [Functions](/language/functions/) |
+| `self` | the object of a method | [Classes](/language/classes/) |
+| `struct` | plain data with named fields | [Structs](/language/structs/) |
+| `switch` | chooses by a value | [switch](/language/switch/) |
+| `try` | catches a panic | [Panics](/language/panics/) |
+| `type` | another name for a type | [Variables](/language/variables/) |
+| `unsafe` | marks code that the reader should check: it changes nothing | below |
+| `virtual` | a method that a derived class may replace | [Classes](/language/classes/) |
+| `while` | a loop with a condition | [Control flow](/language/control-flow/) |
+
+The names of the built-in types are reserved too: `i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64 bool str void never`.
+
+`unsafe` may stand before `fn`, a block or an expression: `unsafe { }`. Nothing requires it, and it switches nothing on or off.
+
+## Words with a meaning in one place
+
+These are ordinary names everywhere else.
+
+| Word | Where |
+| --- | --- |
+| `static` | before `fn` in a class or an `impl` |
+| `macro` | begins a macro definition |
+| `init` `drop` `super` | in a class |
+| `requires` `ensures` `invariant` `decreases` `old` `result` `ghost` `forall` `exists` `assume` | in [contracts](/language/contracts/) and proofs |
+| `nil` | the pointer that points nowhere |
+| `sizeOf` `alignOf` `offsetOf` `staticAssert` `syscall` | [builtins](/language/builtins/) |
+
+## Symbols
+
+| Symbol | Meaning |
+| --- | --- |
+| `{ }` | a block, the fields of a struct |
+| `( )` | parameters, arguments, a group, a tuple |
+| `[ ]` | an element, an array, the type of an array or a slice |
+| `< >` | type arguments; less and greater |
+| `:` | the type of a name; the value of a field; a label |
+| `=` `:=` | gives a value; `local x := v` is `local x = v` |
+| `->` | the result of a function |
+| `..` `..=` | a range without and with its end; `..args` any number of arguments |
+| `?` | returns a failure: `f()?`; or a choice: `c ? a : b` |
+| `!` | not; after a name, a macro call: `assert!(x)` |
+| `&` `*` | the address of; the value behind, a pointer type; between two values: and, times |
+| `\|a\| a + 1` | a closure |
+| `@name` | an attribute |
+| `#if` | a directive |
+| `_` | a name that is not used |
+| `//` `///` | a comment to the end of the line; `///` documents the next declaration. `/* */` does not exist |
+
+The operators have [their own page](/language/operators/).
+
+## Names
+
+- A name consists of letters, digits and `_`, and does not begin with a digit. Large and small letters differ.
+- By custom, variables and functions are `smallThenLarge`, types and variants `LargeFirst`, constants `ALL_LARGE`.
+
+## Numbers and text
+
+| Form | Example |
+| --- | --- |
+| integer | `42`, `1_000_000`, `0xFF`, `0b1010`, `0o17` |
+| float | `1.5`, `1e-9`, `2.5e3` |
+| byte | `b'a'`, `b'\n'`, `b'\x1b'` |
+| text | `"a\tb"`, `r"C:\dir"`, `"""` for several lines |
+
+Escapes: `\n \t \r \0 \\ \" \'` and `\xHH`.

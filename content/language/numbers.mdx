@@ -1,0 +1,150 @@
+---
+title: Numbers and conversions
+description: Integer and float types, literals, overflow, and when `as` is needed.
+---
+
+Every number has a type with a fixed size. xlang converts by itself only where no value can change; every other conversion is written with `as`.
+
+## The types
+
+| Type | Bytes | Values |
+| --- | --- | --- |
+| `i8` | 1 | -128 to 127 |
+| `i16` | 2 | -32768 to 32767 |
+| `i32` | 4 | about -2.1 to 2.1 billion |
+| `i64` | 8 | about -9.2 to 9.2 quintillion |
+| `u8` | 1 | 0 to 255; also a byte of text |
+| `u16` | 2 | 0 to 65535 |
+| `u32` | 4 | 0 to about 4.3 billion |
+| `u64` | 8 | 0 to about 18.4 quintillion |
+| `isize`, `usize` | size of a pointer | lengths, indexes and addresses are `usize` |
+| `f32`, `f64` | 4, 8 | floating point, IEEE 754 |
+| `bool` | 1 | `true`, `false` |
+
+## Form
+
+```xlang fragment
+42   0xff   0o644   1_000_000      // integers: decimal, hexadecimal, octal
+1.5   2.5e3                        // floats
+b'A'                               // the byte 65, a u8
+x as u8                            // conversion
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+@entry fn main() -> i32 {
+    local big: i64 = 300
+    local small = big as u8     // keeps the lowest 8 bits
+    println("{} {}", big, small)
+    return 0
+}
+```
+
+```output
+300 44
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import println
+
+/// The average of the samples, as a float.
+fn average(data: []u16) -> f64 {
+    local sum: u64 = 0
+    for sample in data {
+        sum += *sample                    // u16 to u64: no value changes, no `as`
+    }
+    return sum as f64 / data.len as f64   // integer to float: `as`
+}
+
+@entry fn main() -> i32 {
+    local samples: [u16; 4] = [10, 20, 30, 41]
+    println("{}", average(samples[..]))
+
+    local count: i32 = -1
+    println("{}", count as u32)           // same bits, read without a sign
+    println("{}", 3.99 as i32)            // the fraction is cut off
+
+    local full: u8 = 250
+    full += 10                            // overflow wraps
+    println("{}", full)
+    println("{}", 1 as i64 << 40)
+    return 0
+}
+```
+
+```output
+25.25
+4294967295
+3
+4
+1099511627776
+```
+
+## Rules
+
+- An integer converts by itself to a larger integer of the same sign: `u8` to `u32`, `i32` to `i64`.
+- Written with `as`: to a smaller type, between signed and unsigned, between integer and float, `bool` or an enum to an integer.
+- `as` from integer to a smaller integer keeps the low bits.
+- `as` from float to integer cuts off the fraction. A value out of range gives the nearest value of the type, and NaN gives 0.
+- A literal takes the type of its place: in `local x: u8 = 7` the 7 is a `u8`. One that does not fit is an error.
+- `+ - *` wrap on overflow. A division by zero and `%` by zero panic.
+- A shift by the width of the type or more gives 0, or -1 for `>>` of a negative number.
+- `as` binds stronger than every other operator: `a as i64 * b` is `(a as i64) * b`.
+- A leading 0 does not mean octal: `0644` is 644. Octal is `0o644`.
+- The limits of the types and functions such as `min`, `max`, `abs` and `sqrt` are in [`std/math`](/std/reference/math/).
+
+## Mistakes
+
+Signed and unsigned together:
+
+```xlang fails
+from "std" import Vec
+
+@entry fn main() -> i32 {
+    local list = Vec<i32>()
+    local last: i32 = list.length() - 1
+    return last
+}
+```
+
+```xlang
+from "std" import println, Vec
+
+@entry fn main() -> i32 {
+    local list = Vec<i32>()
+    local last = list.length() as i32 - 1
+    println("{}", last)
+    return 0
+}
+```
+
+```output
+-1
+```
+
+A result computed in the small type, and widened too late:
+
+```xlang
+from "std" import println
+
+@entry fn main() -> i32 {
+    local width: i32 = 100000
+    local wrong: i64 = width * width          // wraps as an i32 first
+    local right: i64 = width as i64 * width
+    println("{} {}", wrong, right)
+    return 0
+}
+```
+
+```output
+1410065408 10000000000
+```
+
+## Related
+
+[Operators](/language/operators/), [Constants](/language/constants/), [`std/math`](/std/reference/math/)

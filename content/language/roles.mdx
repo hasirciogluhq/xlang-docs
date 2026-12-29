@@ -1,0 +1,71 @@
+---
+title: Runtime roles
+description: The eight functions the compiler calls at run time, who provides them, and how a program replaces one.
+---
+
+The compiler has no runtime. For the few things generated code needs, such as memory for `new`, it calls a function that is **registered** for that role. The standard library registers all of them. Your program may register its own.
+
+## Form
+
+```xlang fragment
+register(role) fn name(...) { }
+```
+
+| Role | Signature | Called for |
+| --- | --- | --- |
+| `panic` | `fn(message: *u8) -> never` | every panic |
+| `alloc` | `fn(size: usize, align: usize) -> *void` | `new T` |
+| `free` | `fn(p: *void)` | `delete p` |
+| `unwind` | `fn(i32, *usize, *u8)` | a panic inside a `try` |
+| `personality` | `export(c) fn(*void, usize, *void, *void) -> i32` | the same on 64-bit Windows |
+| `args` | `fn(argc: *i32) -> **u8` | the arguments of `@entry` on Windows |
+| `test` | `fn(name: *u8, site: *u8, body: fn())` | each `@test` function |
+| `testMain` | `fn(argc: i32, argv: **u8) -> i32` | the start of a test program |
+
+## A real example
+
+Firmware without a standard library: memory comes from a fixed block and is never freed.
+
+```xlang nostd exit=0 title="main.xl"
+@align(16) struct Pool { bytes: [u8; 4096] }
+global pool: Pool
+global used: usize = 0
+
+register(alloc) fn take(size: usize, align: usize) -> *void {
+    used = (used + align - 1) / align * align
+    if used + size > sizeOf(Pool) { panic("out of memory") }
+    local p = &pool.bytes[used]
+    used += size
+    return p as *void
+}
+
+register(free) fn give(p: *void) { }
+
+register(panic) fn panic(message: *u8) -> never {
+    while true { }
+}
+
+struct Node { value: i32 }
+
+@entry fn main() -> i32 {
+    local a = new Node { value: 40 }
+    local b = new Node { value: 2 }
+    defer delete a
+    defer delete b
+    return a.value + b.value - 42
+}
+```
+
+## Rules
+
+- A role of your program replaces that of the library. Two of the same kind in one program are `E0502`.
+- A function that does not fit the role, or an unknown role, is `E0503`.
+- Using something without its role is `E0501`: `new` without `alloc`, `delete` without `free`, `try` without `unwind`.
+- `panic("text")` in your code calls a function of that name, so name yours `panic` when no standard library is there.
+- `alloc` and `free` belong together: replace both or none.
+- `String`, `Vec` and the other containers take memory from `currentAllocator` of `std/mem`, not from the role `alloc`. Set that variable to change where they take it from.
+- To see each panic without replacing it, use `setPanicHook` of [`std/runtime`](/std/reference/runtime/).
+
+## Related
+
+[Panics](/language/panics/), [Pointers and memory](/language/pointers/), [Bare metal](/guides/bare-metal/), [`std/mem`](/std/reference/mem/)

@@ -1,0 +1,121 @@
+---
+title: External code
+description: Calling functions of C and of system libraries, and giving xlang functions to them.
+---
+
+xlang speaks the calling convention of C on every target. A function written elsewhere is declared; a function for others is exported under its plain name.
+
+## Form
+
+```xlang fragment
+declare fn name(a: i32) -> i32                          // defined in an object file or library
+@library("sqlite3") declare fn sqlite3_libversion() -> *u8   // in a system library
+declare global errorCount: i32                          // a variable of the other side
+export(c) fn onEvent(id: i32) { }                       // C may call it
+fn(c)(i32) -> i32                                       // the type of a C function pointer
+```
+
+## Smallest example
+
+```xlang norun
+from "std" import println
+
+#if os == "windows"
+@library("kernel32") declare fn GetCurrentProcessId() -> u32
+fn processId() -> u32 { return GetCurrentProcessId() }
+#elif os == "macos"
+@library("System") declare fn getpid() -> i32
+fn processId() -> u32 { return getpid() as u32 }
+#else
+fn processId() -> u32 { return syscall(39) as u32 }
+#endif
+
+@entry fn main() -> i32 {
+    println("process {}", processId())
+    return 0
+}
+```
+
+## A real example
+
+A callback, and a struct that both sides know:
+
+```xlang module title="sorter.xl"
+@repr(c) struct Entry {
+    key: i32
+    value: f64
+}
+
+/// void sort_entries(struct Entry *list, size_t n, int (*compare)(const struct Entry *, const struct Entry *));
+export(c) fn sort_entries(list: *Entry, n: usize, compare: fn(c)(*Entry, *Entry) -> i32) {
+    for i in 1..n {
+        for local at = i; at > 0 && compare(&list[at - 1], &list[at]) > 0; at -= 1 {
+            local kept = list[at]
+            list[at] = list[at - 1]
+            list[at - 1] = kept
+        }
+    }
+}
+```
+
+```sh
+xlc sorter.xl --emit obj -o sorter.o        # an object for the C linker
+xlc sorter.xl --emit header -o sorter.h     # the C header
+```
+
+## Types on both sides
+
+| xlang | C |
+| --- | --- |
+| `i8 i16 i32 i64` | `int8_t int16_t int32_t int64_t` |
+| `u8 u16 u32 u64` | `uint8_t uint16_t uint32_t uint64_t` |
+| `usize` `isize` | `size_t` `ptrdiff_t` |
+| `f32` `f64` | `float` `double` |
+| `bool` | `bool` |
+| `*T` `*void` | `T *` `void *` |
+| `*u8` that ends with a zero | `char *` |
+| `fn(c)(i32) -> i32` | `int32_t (*)(int32_t)` |
+| `@repr(c) struct` | `struct`, also by value |
+| `enum E: i32` | `enum` |
+
+## Rules
+
+- `str`, `[]T`, `String`, classes with a `drop` and payload enums have no form in C. Pass an address and a length.
+- A text for C ends with a zero. A literal `"text"` fits a `*u8` parameter as it is. From a `String` take `text.cstr()`. A `str` variable has no zero.
+- `@library("name")` needs no import library and no SDK. On Windows it is the name of the DLL, on macOS a library or framework, on Linux `libNAME.a` or `.so`.
+- A `declare` without `@library` is found in the objects that are linked: `xlc main.xl helper.o`. If nothing has it, warning `W0301` says so.
+- The name is the name of the symbol. `export(c)` does the same for your function.
+- C has no overloads: an `export(c)` name is used once. It has no type parameters.
+- A panic must not pass through a frame of C. Catch it with `try` in the function that C calls.
+- C code that needs the C library is linked with `--crt=dynamic`.
+- Whether the declaration fits the real function is not checked. A wrong type is a crash.
+
+## Mistakes
+
+A `str` where C wants a text:
+
+```xlang fails=E0708
+declare fn puts(text: *u8) -> i32
+
+fn show(name: str) -> i32 { return puts(name) }
+
+@entry fn main() -> i32 { return show("hello") }
+```
+
+`name.ptr` alone would compile, but a `str` has no zero at its end. Make a `String`, which has one:
+
+```xlang module warns
+from "std" import String
+
+declare fn puts(text: *u8) -> i32
+
+export(c) fn show(name: *u8, length: usize) -> i32 {
+    local text = String("name: ")
+    for i in 0..length { text.push(name[i]) }
+    return puts(text.cstr())
+}
+```
+
+## Related
+
+[Working with C](/guides/c/), [C++](/guides/cpp/), [Rust](/guides/rust/), [Layout](/language/layout/), [The linker](/compiler/linker/)

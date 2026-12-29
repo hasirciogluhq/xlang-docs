@@ -1,0 +1,167 @@
+---
+title: Interfaces
+description: A set of methods that different types provide, used as a value or as a constraint of a generic function.
+---
+
+An `interface` names methods. A type provides them in an `impl Interface for Type` block. Code that takes the interface then works with every such type.
+
+## Form
+
+```xlang fragment
+interface Name { fn method(self, a: i32) -> i32 }
+impl Name for Type { fn method(self, a: i32) -> i32 { } }
+
+fn use(x: Name) { }               // any type, chosen while the program runs
+fn use<T: Name>(x: *T) { }        // any type, compiled once for each
+fn use<T: Name + Other>(x: *T) { }
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+interface Area { fn area(self) -> i32 }
+
+struct Square { side: i32 }
+impl Area for Square { fn area(self) -> i32 { return self.side * self.side } }
+
+fn show(shape: Area) { println("{}", shape.area()) }
+
+@entry fn main() -> i32 {
+    local s = Square { side: 4 }
+    show(s)
+    return 0
+}
+```
+
+```output
+16
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import println, String, Vec
+
+interface Sink { fn write(self, line: str) }
+
+/// Prints each line.
+struct Screen { prefix: str }
+impl Sink for Screen {
+    fn write(self, line: str) { println("{}{}", self.prefix, line) }
+}
+
+/// Keeps the lines, for a test.
+class Memory {
+    lines: Vec<String>
+    fn init(self) { self.lines = Vec<String>() }
+}
+impl Sink for Memory {
+    fn write(self, line: str) { self.lines.push(String(line)) }
+}
+
+fn report(to: Sink, count: i32) {
+    to.write("begin")
+    for i in 0..count { to.write(i % 2 == 0 ? "even" : "odd") }
+}
+
+/// Interfaces may be implemented for numbers and `str` too.
+interface Describe { fn describe(self) -> str }
+impl Describe for i32 { fn describe(self) -> str { return *self < 0 ? "negative" : "positive" } }
+impl Describe for str { fn describe(self) -> str { return self.len == 0 ? "empty" : "text" } }
+
+fn tell<T: Describe>(value: T) { println("{}", value.describe()) }
+
+@entry fn main() -> i32 {
+    local screen = Screen { prefix: "> " }
+    report(screen, 2)
+
+    local memory = Memory()
+    report(memory, 3)
+    println("{} lines kept", memory.lines.length())
+
+    tell(-4)
+    tell("")
+    return 0
+}
+```
+
+```output
+> begin
+> even
+> odd
+4 lines kept
+negative
+empty
+```
+
+## Value or constraint
+
+| | `x: Name` | `<T: Name>(x: *T)` |
+| --- | --- | --- |
+| Which type it is | decided while the program runs | known when it is compiled |
+| Call | through a table of functions | direct, may be inlined |
+| Machine code | one copy | one per type |
+| Different types in one list | yes, `Vec<Name>` | no |
+
+## Rules
+
+- A type has an interface only through an `impl`. Methods with the same names are not enough (`E0504`).
+- The `impl` has every method of the interface with the same signature and no others (`E0713`).
+- In an `impl`, `self` is a pointer to the value. On a number the body reads `*self`.
+- An `impl` may be for a struct, a class, an enum, a number, `bool` or `str`. Not for a pointer, a slice, an array, a tuple or a function.
+- A type has one `impl` of an interface in the whole program (`E0731`).
+- Interfaces have no fields and no default bodies. Write a free function that takes the interface for shared code.
+- An interface may have type parameters: `interface Iterator<T> { fn next(self) -> Option<T> }`.
+- A value of an interface type **borrows** the object: it holds its address. It does not own it and does not copy it.
+- Returning an interface value of a local object is an error (`E0760`). Make the object with `new` and return the pointer, which converts; the caller deletes the pointer.
+- `delete` works on the pointer from `new`, not on an interface value (`E0788`).
+- An interface value is never `nil`. For "maybe none" use `Option<Name>`.
+- An interface value cannot be turned back into its type. If you need that, use an [enum](/language/enums/).
+
+## Mistakes
+
+A type with the method but without the `impl`:
+
+```xlang fails=E0504
+interface Area { fn area(self) -> i32 }
+struct Square { side: i32 }
+impl Square { fn area(self: *Square) -> i32 { return self.side * self.side } }
+
+fn size(shape: Area) -> i32 { return shape.area() }
+
+@entry fn main() -> i32 {
+    local s = Square { side: 2 }
+    return size(s)
+}
+```
+
+```xlang exit=4
+interface Area { fn area(self) -> i32 }
+struct Square { side: i32 }
+impl Area for Square { fn area(self) -> i32 { return self.side * self.side } }
+
+fn size(shape: Area) -> i32 { return shape.area() }
+
+@entry fn main() -> i32 {
+    local s = Square { side: 2 }
+    return size(s)
+}
+```
+
+A value without a variable: the interface would point at something that is gone. Store it first.
+
+```xlang fails=E0709
+interface Area { fn area(self) -> i32 }
+struct Square { side: i32 }
+impl Area for Square { fn area(self) -> i32 { return self.side * self.side } }
+
+fn size(shape: Area) -> i32 { return shape.area() }
+
+@entry fn main() -> i32 { return size(Square { side: 2 }) }
+```
+
+## Related
+
+[Generics](/language/generics/), [Classes](/language/classes/), [Enums](/language/enums/)

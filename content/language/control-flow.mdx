@@ -1,0 +1,188 @@
+---
+title: Control flow
+description: if, the loops while, do and for in all their forms, break, continue, labels and the conditional expression.
+---
+
+Conditions are written without parentheses, and every body has braces. `switch` has [its own page](/language/switch/).
+
+## Form
+
+```xlang fragment
+if condition { } else if other { } else { }
+while condition { }
+do { } while condition
+for i in 0..n { }                        // 0, 1, ... n-1
+for i in 0..=n { }                       // 0, 1, ... n
+for x in list { }                        // each element
+for x, i in list { }                     // element and index
+for local i = 0; i < n; i++ { }          // start; condition; step
+name: for ... { break name }             // a loop with a label
+condition ? a : b                        // an expression
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+@entry fn main() -> i32 {
+    for i in 1..4 {
+        println("{}", i)
+    }
+    return 0
+}
+```
+
+```output
+1
+2
+3
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import print, println
+
+@entry fn main() -> i32 {
+    local grid: [[i32; 3]; 2] = [[4, 8, 2], [9, 5, 7]]
+
+    // Finds the first number above 8. The label names the outer loop.
+    local foundRow: usize = 0
+    search: for row, r in grid {
+        for cell in *row {
+            if *cell > 8 {
+                foundRow = r
+                break search
+            }
+        }
+    }
+    println("row {}", foundRow)
+
+    // An element is a pointer into the array, so writing through it changes the array.
+    local prices: [i32; 3] = [100, 200, 300]
+    for price in prices { *price += *price / 10 }
+    for price, i in prices { print("{}{}", i == 0 ? "" : ", ", *price) }
+    println("")
+
+    // Counting down, and in steps.
+    for local i = 10; i > 0; i -= 3 { print("{} ", i) }
+    println("")
+
+    // Runs once at least.
+    local digits = 0
+    local n = 0
+    do {
+        digits++
+        n /= 10
+    } while n > 0
+    println("{} digit", digits)
+
+    local size = prices[0] > 100 ? "large" : "small"
+    println("{}", size)
+    return 0
+}
+```
+
+```output
+row 1
+110, 220, 330
+10 7 4 1 
+1 digit
+large
+```
+
+## What a `for` gives
+
+| `for x in ...` | `x` is |
+| --- | --- |
+| `0..10`, `a..b` | an integer |
+| an array `[T; N]`, a slice `[]T` | a pointer, `*T`: read it with `*x`, a field with `x.name` |
+| a `Vec<T>` | a pointer, `*T` |
+| a `str` | a byte, `u8` |
+| a `HashMap<K, V>` | a pair: `x.0` is `*K`, `x.1` is `*V` |
+| a type with `fn next(self: *I) -> Option<E>` | an `E` |
+| a type with `fn iter(self: *T) -> I` | what the iterator `I` gives |
+
+A type of your own in a `for`:
+
+```xlang
+from "std" import Option, print, println
+
+struct Countdown { left: i32 }
+
+impl Countdown {
+    fn next(self: *Countdown) -> Option<i32> {
+        if self.left == 0 { return Option.None }
+        self.left -= 1
+        return Option.Some(self.left + 1)
+    }
+}
+
+@entry fn main() -> i32 {
+    local launch = Countdown { left: 3 }
+    for n in launch { print("{} ", n) }
+    println("go")
+    return 0
+}
+```
+
+```output
+3 2 1 go
+```
+
+## Rules
+
+- A condition is a `bool`. An integer that is not 0 and a pointer that is not `nil` count as true, but `n != 0` and `p != nil` say it more clearly.
+- `0..n` leaves out `n`, `0..=n` includes it. When the start is behind the end, the loop does not run.
+- Both ends of a range are computed once, before the loop.
+- The index of `for x, i in list` comes second and is a `usize`.
+- `for _ in 0..3 { }` repeats without a name for the number.
+- `break` leaves the innermost loop, `continue` goes to its next round. With a label they work on the named loop.
+- An endless loop is `while true { }`.
+- `if` and loops are statements. To choose a value, use `c ? a : b` or assign in both branches.
+- Do not add to or remove from a `Vec` or a map while a `for` walks it: its elements may move.
+
+## Mistakes
+
+Using the element as a value:
+
+```xlang fails
+@entry fn main() -> i32 {
+    local sum = 0
+    local list: [i32; 3] = [1, 2, 3]
+    for x in list { sum += x }
+    return sum
+}
+```
+
+```xlang exit=6
+@entry fn main() -> i32 {
+    local sum = 0
+    local list: [i32; 3] = [1, 2, 3]
+    for x in list { sum += *x }
+    return sum
+}
+```
+
+`if` as a value:
+
+```xlang fails=E0002
+@entry fn main() -> i32 {
+    local a = 3
+    local b = if a > 2 { 0 } else { 1 }
+    return b
+}
+```
+
+```xlang
+@entry fn main() -> i32 {
+    local a = 3
+    local b = a > 2 ? 0 : 1
+    return b
+}
+```
+
+## Related
+
+[`switch`](/language/switch/), [Arrays and slices](/language/arrays-and-slices/), [`defer`](/language/defer/)

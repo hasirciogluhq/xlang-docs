@@ -1,0 +1,143 @@
+---
+title: Grammar
+description: The whole syntax in one page, for tools and for exact questions.
+---
+
+How to read it: `'x'` is written as it is, `a?` may be missing, `a*` is any number, `a+` at least one, `a | b` one of both, `list(a)` is `a` separated by commas, with an optional comma at the end.
+
+## Lines
+
+A statement and a declaration end at the end of the line. A line goes on when a bracket is open, when it ends with an operator or a comma, or when the next line begins with `.`, `&&` or `||`. A line that begins with `+`, `?` or `:` is an error: end the line before with the operator. There is no `;` except inside `for local i = 0; i < n; i++`.
+
+## File
+
+```text
+file        = item*
+item        = attribute* modifier* declaration
+            | import | reExport | macroCall
+attribute   = '@' name ( '(' list(argument) ')' )?
+modifier    = 'export' ( '(' 'c' ')' )? | 'declare' | 'register' '(' name ')'
+
+import      = 'from' path 'import' list( name ( 'as' name )? )
+            | 'import' '*' ( 'as' name )? 'from' path
+            | 'import' path ( 'as' name )?
+reExport    = 'export' '{' list( name ( 'as' name )? ) '}' 'from' path
+            | 'export' '*' ( 'as' name )? 'from' path ( 'except' list(name) )?
+path        = string
+
+declaration = function | functionAlias | struct | class | interface | impl
+            | enum | typeAlias | global | const | define | macro
+```
+
+## Declarations
+
+```text
+function      = ( 'ghost' | 'unsafe' )? 'fn' functionName generics? '(' parameters ')' result? clause* block?
+functionName  = name | '+' | '-' | '*' | '/' | '%' | '&' | '|' | '^' | '<<' | '>>' | '==' | '!='
+              | '<' | '<=' | '>' | '>=' | '!' | '~' | '+=' ... | '++' | '--' | '[]' | '[]=' | '()'
+functionAlias = 'fn' name '=' name
+generics      = '<' list( name ( ':' constraint )? ) '>'
+constraint    = type ( '+' type )* | 'fn' '(' list(type) ')' result?
+parameters    = list( name ':' type ( '=' expression )? ) ( ',' '..' name )?
+result        = '->' ( type | 'never' )
+clause        = 'requires' expression | 'ensures' expression
+
+struct        = 'struct' name generics? '{' field* '}'
+field         = attribute* name ':' type          (fields: one per line, or commas between)
+class         = 'class' name generics? ( ':' type )? '{' classMember* '}'
+classMember   = field | 'invariant' expression
+              | attribute* ( 'static' | 'virtual' | 'override' )? function
+interface     = 'interface' name generics? '{' ( 'fn' name '(' parameters ')' result? )* '}'
+impl          = 'impl' generics? type ( 'for' type )? '{' ( 'static'? function )* '}'
+enum          = 'enum' name generics? ( ':' type )? '{' variant* '}'
+variant       = name ( '=' expression | '(' list(type) ')' )?
+
+typeAlias     = 'type' name generics? '=' type
+global        = 'global' name ( ':' type )? ( '=' expression )?
+const         = 'const' name ( ':' type )? '=' expression
+define        = 'define' name '=' expression
+macro         = 'macro' name '(' list( name ':' kind '...'? ) ')' '{' tokens '}'
+kind          = 'expr' | 'type' | 'ident' | 'block' | 'items'
+```
+
+The first parameter of a method is `self`, or `self ':' type`.
+
+## Types
+
+```text
+type   = 'i8' ... 'f64' | 'bool' | 'str' | 'void'
+       | name ( '.' name )* ( '<' list(type) '>' )?
+       | '*' type
+       | '[' ']' 'mut'? type
+       | '[' type ';' expression ']'
+       | '(' list(type) ')'
+       | 'fn' ( '(' 'c' ')' )? '(' list(type) ')' result?
+```
+
+## Statements
+
+```text
+block     = '{' statement* '}'
+statement = 'local' name ( ':' type )? ( '=' expression )?
+          | 'local' name ':=' expression
+          | 'local' '(' list(name) ')' '=' expression
+          | 'const' name ( ':' type )? '=' expression
+          | place assign expression | place ( '++' | '--' )
+          | 'return' expression? | 'break' name? | 'continue' name?
+          | 'if' expression block ( 'else' 'if' expression block )* ( 'else' block )?
+          | label? 'while' expression loopClause* block
+          | label? 'do' block 'while' expression
+          | label? 'for' name ( ',' name )? 'in' ( range | expression ) loopClause* block
+          | label? 'for' 'local' name ... ';' expression ';' step loopClause* block
+          | 'switch' expression? '{' arm* '}'
+          | 'defer' statement | 'delete' expression
+          | 'try' block 'catch' name? block
+          | 'unsafe'? block | expression
+label     = name ':'
+assign    = '=' | '+=' | '-=' | '*=' | '/=' | '%=' | '&=' | '|=' | '^=' | '<<=' | '>>='
+range     = expression ( '..' | '..=' ) expression
+loopClause = 'invariant' expression | 'decreases' expression
+arm       = 'case' list(pattern) block | 'default' block
+pattern   = expression | range | path ( '(' list( pattern | name | '_' ) ')' )?
+```
+
+## Expressions
+
+```text
+expression = or ( '?' expression ':' expression )?
+or         = and ( '||' and )*
+and        = equality ( '&&' equality )*
+equality   = comparison ( ( '==' | '!=' ) comparison )*
+comparison = sum ( ( '<' | '<=' | '>' | '>=' ) sum )*
+sum        = product ( ( '+' | '-' | '|' | '^' ) product )*
+product    = cast ( ( '*' | '/' | '%' | '&' | '<<' | '>>' ) cast )*
+cast       = unary ( 'as' type )*
+unary      = ( '-' | '!' | '~' | '*' | '&' ) unary | postfix
+postfix    = primary ( '.' name | '.' integer | '(' list(expression | '..' name) ')'
+           | '[' expression ']' | '[' expression? '..' '='? expression? ']' | '<' list(type) '>' | '?' )*
+primary    = literal | name | 'self' | 'nil' | '(' expression ')' | '(' list(expression) ')'
+           | type '{' list( name ':' expression ) '}'
+           | '[' list(expression) ']' | '[' expression ';' expression ']'
+           | 'new' ( '(' expression ')' )? type ( '(' list(expression) ')' | '{' ... '}' )
+           | '|' list( name ( ':' type )? ) '|' ( expression | block )
+           | name '!' '(' tokens ')'
+           | ( 'forall' | 'exists' ) name 'in' range '{' expression '}'
+```
+
+## Tokens
+
+```text
+name     = ( letter | '_' ) ( letter | digit | '_' )*       and no keyword
+integer  = digits | '0x' hex | '0b' bits | '0o' octals       '_' may stand between digits
+float    = digits '.' digits exponent? | digits exponent
+byte     = "b'" ( character | escape ) "'"
+string   = '"' ... '"' | '"""' ... '"""' | 'r' '#'* '"' ... '"' '#'*
+escape   = '\' ( 'n' | 't' | 'r' | '0' | '\' | '"' | "'" | 'x' hex hex )
+comment  = '//' to the end of the line
+```
+
+The highlighting of editors comes from the TextMate grammar of [xl-vscode](https://github.com/hasirciogluhq/xl-vscode).
+
+## Related
+
+[Keywords and symbols](/language/keywords/), [Operators](/language/operators/), [The structure of a program](/language/program/)

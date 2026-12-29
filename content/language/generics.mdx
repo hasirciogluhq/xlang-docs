@@ -1,0 +1,173 @@
+---
+title: Generics
+description: Functions and types with type parameters, constraints, and how type arguments are found.
+---
+
+A type parameter stands for a type that the user of a function or a type chooses. The compiler makes a copy of the code for each type it is used with, so nothing is lost at run time.
+
+## Form
+
+```xlang fragment
+fn name<T>(x: T) -> T { }                  // a function
+struct Pair<A, B> { first: A, second: B }  // a type
+class Box<T> { }   enum Maybe<T> { }   interface Iter<T> { }   type List<T> = Vec<T>
+impl<T> Pair<T, T> { }                     // methods
+<T: Area>                                  // T must implement Area
+<T: Area + Named>                          // both
+<F: fn(i32) -> bool>                       // F is a function or a closure of this form
+name<i32>(5)   Pair<i32, str> { first: 1, second: "a" }   // type arguments written
+name(5)                                    // or found from the arguments
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+fn larger<T>(a: T, b: T) -> T { return a > b ? a : b }
+
+@entry fn main() -> i32 {
+    println("{} {}", larger(3, 9), larger(2.5, 1.5))
+    return 0
+}
+```
+
+```output
+9 2.5
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import Option, println, String, Vec
+
+/// A list that keeps the last `limit` values.
+class Recent<T> {
+    items: Vec<T>
+    limit: usize
+
+    fn init(self, limit: usize) {
+        self.items = Vec<T>()
+        self.limit = limit
+    }
+
+    fn add(self, item: T) {
+        if self.items.length() == self.limit { self.items.remove(0) }
+        self.items.push(item)
+    }
+
+    fn newest(self) -> Option<*T> {
+        if self.items.isEmpty() { return Option.None }
+        return Option.Some(self.items.last())
+    }
+}
+
+interface Priced { fn price(self) -> i64 }
+
+struct Book { cents: i64 }
+impl Priced for Book { fn price(self) -> i64 { return self.cents } }
+
+/// Works for a list of anything that has a price.
+fn total<T: Priced>(items: *Vec<T>) -> i64 {
+    local sum: i64 = 0
+    for item in items { sum += item.price() }
+    return sum
+}
+
+/// Turns each element into another type.
+fn mapAll<T, U, F: fn(*T) -> U>(items: *Vec<T>, f: F) -> Vec<U> {
+    local out = Vec<U>()
+    for item in items { out.push(f(item)) }
+    return out
+}
+
+@entry fn main() -> i32 {
+    local names = Recent<String>(2)
+    names.add(String("a"))
+    names.add(String("b"))
+    names.add(String("c"))
+    println("{} kept, newest {}", names.items.length(), names.newest().unwrap())
+
+    local books = Vec<Book>()
+    books.push(Book { cents: 1200 })
+    books.push(Book { cents: 800 })
+    println("{}", total(&books))
+
+    local euros = mapAll(&books, |b| b.cents as f64 / 100.0)
+    println("{} {}", *euros.get(0), *euros.get(1))
+    return 0
+}
+```
+
+```output
+2 kept, newest c
+2000
+12.0 8.0
+```
+
+## Rules
+
+- Type arguments are found from the arguments of the call. When they cannot be, write them: `Vec<i32>()`, `parse<i64>(text)` (`E0724`).
+- The type arguments of a type are always written where the type is named: `Vec<i32>`, not `Vec`.
+- The body is checked for each type it is used with. `larger` above works for every type with `>`; a call with another type is an error inside `larger`, with a note that names the call.
+- A constraint moves that error to the call: `<T: Area>` with a type that has no `impl` is `E0504` there.
+- A constraint names interfaces or one function form. `where`, "not" and constants as parameters do not exist.
+- A constraint on a pointer looks at the pointer, not at what it points to. Take `x: *T` with `T: Area`.
+- A plain function and one generic function may share a name. The plain one wins when both fit equally well.
+- A method of a class may have type parameters of its own. It cannot be `virtual`. Methods in an `impl` or an interface cannot have them (`E0733`): write a function.
+- In `impl<T> Name for Type<T>` every parameter stands in the type (`E0732`).
+- A method of a generic class that is never called for a type is not compiled for it.
+- A generic function, `Vec` included, may hold a type that needs drop. A copy inside is then a move: use `*T`.
+
+## Mistakes
+
+A type argument nothing says:
+
+```xlang fails=E0724
+fn zero<T>() -> T { return 0 as T }
+
+@entry fn main() -> i32 {
+    local x = zero()
+    return 0
+}
+```
+
+```xlang
+fn zero<T>() -> T { return 0 as T }
+
+@entry fn main() -> i32 {
+    local x = zero<i32>()
+    return x
+}
+```
+
+A type that does not meet the constraint:
+
+```xlang fails=E0504
+interface Named { fn name(self) -> str }
+struct City { id: i32 }
+
+fn hello<T: Named>(x: *T) -> usize { return x.name().len }
+
+@entry fn main() -> i32 {
+    local c = City { id: 1 }
+    return hello(&c) as i32
+}
+```
+
+```xlang exit=5
+interface Named { fn name(self) -> str }
+struct City { id: i32 }
+impl Named for City { fn name(self) -> str { return "Izmir" } }
+
+fn hello<T: Named>(x: *T) -> usize { return x.name().len }
+
+@entry fn main() -> i32 {
+    local c = City { id: 1 }
+    return hello(&c) as i32
+}
+```
+
+## Related
+
+[Interfaces](/language/interfaces/), [Closures](/language/closures/), [Functions](/language/functions/), [`std/collections`](/std/reference/collections/)

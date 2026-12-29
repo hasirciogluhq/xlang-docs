@@ -1,0 +1,122 @@
+---
+title: Conditional compilation
+description: "#if and its friends: code for one system, one CPU, debug builds or your own switches."
+---
+
+`#if` keeps or leaves out code before the compiler reads it. The code that is left out need not even have correct types.
+
+## Form
+
+```xlang fragment
+#if os == "windows"
+#elif os == "linux" && arch == "aarch64"
+#else
+#endif
+#ifdef NAME
+#ifndef NAME
+#error "text"              // stops the build
+define NAME = 3            // a constant that #if can read
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+#if os == "windows"
+const SEPARATOR = "\\"
+#else
+const SEPARATOR = "/"
+#endif
+
+@entry fn main() -> i32 {
+    println("{} byte(s)", SEPARATOR.len)
+    return 0
+}
+```
+
+```output
+1 byte(s)
+```
+
+## The names it knows
+
+| Name | Values |
+| --- | --- |
+| `os` | `"linux"`, `"macos"`, `"windows"`, `"none"` |
+| `arch` | `"x86_64"`, `"aarch64"` (arm64), `"x86"`, `"arm"` |
+| `pointerWidth` | `64`, `32` |
+| `endian` | `"little"` |
+| `debug` | true in a build with debug information, `-g` |
+| `optLevel` | `0` to `3`, the number of `-O` |
+| `fpu` | true when the CPU has a floating point unit |
+| `test` | true under `xl test` |
+| `NAME` from `-D NAME=VALUE` | a number, `true`, `false` or a text; `-D NAME` alone is `true` |
+| `NAME` from `define` | in the same file, below it |
+
+`xlc main.xl --print-cfg --target TRIPLE` prints all of them for a target.
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import println
+
+define MAX_USERS = 8
+
+#if MAX_USERS > 1000
+#error "MAX_USERS is too large"
+#endif
+
+#ifdef TRACE
+fn trace(text: str) { println("trace: {}", text) }
+#else
+fn trace(text: str) { }
+#endif
+
+@entry fn main() -> i32 {
+    trace("start")
+#if pointerWidth == 64
+    println("{} users, 64 bit", MAX_USERS)
+#else
+    println("{} users, 32 bit", MAX_USERS)
+#endif
+    return 0
+}
+```
+
+```output
+8 users, 64 bit
+```
+
+```sh
+xlc main.xl -D TRACE $(xl env --flags) -o app
+```
+
+## Rules
+
+- A directive stands alone on its line. It may stand anywhere: between items, inside a function, inside a struct.
+- The condition uses the names above, numbers, texts, `== != < <= > >= && || !`, parentheses and `defined(NAME)`.
+- A name that is not known is an error in `#if`, not `false`. Ask with `#ifdef` or `defined(NAME)`.
+- `const` values are not known to `#if`. Use `define`.
+- Prefer an ordinary `if` on a constant when both sides compile everywhere: the compiler removes the unused side, and both are checked.
+- `#define`, `#include` and `#pragma` do not exist.
+
+## Mistakes
+
+A C macro definition:
+
+```xlang fails
+#define LIMIT 5
+
+@entry fn main() -> i32 { return LIMIT }
+```
+
+```xlang exit=5
+const LIMIT = 5
+
+@entry fn main() -> i32 { return LIMIT }
+```
+
+## Related
+
+[Constants](/language/constants/), [Targets](/compiler/targets/), [Macros](/language/macros/)

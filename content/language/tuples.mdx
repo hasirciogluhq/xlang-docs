@@ -1,0 +1,109 @@
+---
+title: Tuples
+description: A few values of different types together, without declaring a type for them.
+---
+
+A tuple is a fixed list of values whose types may differ. It is the usual way to return more than one value.
+
+## Form
+
+```xlang fragment
+(i32, str)                    // the type
+(7, "seven")                  // a tuple
+t.0   t.1                     // its parts
+local (number, word) = t      // takes it apart
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+fn divide(a: i32, b: i32) -> (i32, i32) { return (a / b, a % b) }
+
+@entry fn main() -> i32 {
+    local (whole, rest) = divide(17, 5)
+    println("{} rest {}", whole, rest)
+    return 0
+}
+```
+
+```output
+3 rest 2
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import HashMap, println, String
+
+/// The longest word of a text and its place.
+fn longest(text: str) -> (str, usize) {
+    local best = (text[..0], 0 as usize)
+    local start: usize = 0
+    for i in 0..=text.len {
+        if i == text.len || text[i] == b' ' {
+            if i - start > best.0.len { best = (text[start..i], start) }
+            start = i + 1
+        }
+    }
+    return best
+}
+
+@entry fn main() -> i32 {
+    local (word, at) = longest("a typed language")
+    println("{} at {}", word, at)
+
+    local point = (1.5, 2.5)
+    point.0 = 9.0
+    println("{} {}", point.0, point.1)
+
+    local stock = HashMap<String, i32>()
+    stock.put(String("tea"), 12)
+    for entry in stock {                  // entry is a (*String, *i32)
+        local (name, count) = entry
+        println("{}: {}", name, *count)
+    }
+    return 0
+}
+```
+
+```output
+language at 8
+9.0 2.5
+tea: 12
+```
+
+## Rules
+
+- The parts are read and written with `.0`, `.1` and so on. A part of a part is `t.0.1`.
+- `local (a, b) = t` declares one variable per part. The number of names must be the number of parts.
+- `(A, B)` and `(B, A)` are different types.
+- `()` is the empty tuple. `(x)` is `x`, not a tuple.
+- A tuple is copied, or moved when a part needs drop.
+- Tuples have no `==`. Compare the parts.
+- With more than three parts, or when the meaning of a part is not clear, declare a [struct](/language/structs/): its parts have names.
+
+## Mistakes
+
+Comparing two tuples:
+
+```xlang fails=E0709
+@entry fn main() -> i32 {
+    local a = (1, 2)
+    local b = (1, 2)
+    return a == b ? 0 : 1
+}
+```
+
+```xlang
+@entry fn main() -> i32 {
+    local a = (1, 2)
+    local b = (1, 2)
+    return a.0 == b.0 && a.1 == b.1 ? 0 : 1
+}
+```
+
+## Related
+
+[Structs](/language/structs/), [Functions](/language/functions/)

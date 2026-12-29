@@ -1,0 +1,93 @@
+---
+title: Entry points
+description: "@entry, the arguments and the exit code of a program, and functions that run before and after it."
+---
+
+The function marked `@entry` is where a program begins. Its name does not matter; `main` is usual.
+
+## Form
+
+```xlang fragment
+@entry fn main() -> i32 { return 0 }                        // the result is the exit code
+@entry fn main() { }                                        // exit code 0
+@entry fn main(argc: i32, argv: **u8) -> i32 { return 0 }   // with arguments
+@init fn before() { }                                       // runs before the entry
+@fini fn after() { }                                        // runs after it
+```
+
+## Smallest example
+
+```xlang exit=3
+@entry fn main() -> i32 {
+    return 3
+}
+```
+
+## Arguments
+
+```xlang title="main.xl"
+from "std" import println
+from "std/os/args" import fromArgv
+
+@entry fn main(argc: i32, argv: **u8) -> i32 {
+    local args = fromArgv(argc, argv)          // a Vec<String>
+    println("{} argument(s) after the program's name", args.length() - 1)
+    for arg, i in args {
+        if i > 0 { println("{}: {}", i, arg) }
+    }
+    return 0
+}
+```
+
+```output
+0 argument(s) after the program's name
+```
+
+The first argument is the name of the program. `argv` itself holds the texts of the system as C does: `*u8` that end with a zero.
+
+## Before and after
+
+```xlang title="main.xl"
+from "std" import println
+
+global ready: bool = false
+
+@init fn prepare() { ready = true }
+@fini fn finish() { println("bye") }
+
+@entry fn main() -> i32 {
+    println("{}", ready)
+    return 0
+}
+```
+
+```output
+true
+bye
+```
+
+## Rules
+
+- A program has exactly one `@entry` (`E0739`, when there is none). A library has none.
+- It returns nothing or an integer, and takes nothing or `argc: i32, argv: **u8`.
+- `@init` functions run in the order of the files they are imported from, the imported file first. `@fini` functions run in the opposite order.
+- `@init` and `@fini` functions take nothing and return nothing.
+- `exit(code)` from `std/os` and a panic end the program at once: no `@fini`, no `defer`, no `drop`.
+- The variables of the `@entry` function are dropped before the `@fini` functions run.
+- Without an operating system `@entry` is the first instruction of the image: see [Bare metal](/guides/bare-metal/).
+
+## Mistakes
+
+A program without an `@entry`:
+
+```xlang fails=E0739
+fn main() -> i32 { return 0 }
+```
+
+```xlang
+@entry fn main() -> i32 { return 0 }
+```
+
+## Related
+
+[Modules](/language/modules/), [`std/os`](/std/reference/os/)

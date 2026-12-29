@@ -1,0 +1,171 @@
+---
+title: Option, Result and ?
+description: Values that may be missing, functions that may fail, and the operator that passes a failure on.
+---
+
+A failure that the caller can handle is a **value** in xlang. There are no exceptions for it.
+
+- `Option<T>` is `Option.Some(value)` or `Option.None`: there may be no value.
+- `Result<T, E>` is `Result.Ok(value)` or `Result.Err(error)`: it worked, or it says why not.
+- `e?` takes the good value out, or returns the failure from the function.
+
+Both types are in `std`: `from "std" import Option, Result`.
+
+## Form
+
+```xlang fragment
+fn find(id: i32) -> Option<User> { return Option.None }
+fn load(path: str) -> Result<User, LoadError> { return Result.Err(LoadError.Missing) }
+
+local user = load(path)?                    // the User, or return the error
+switch load(path) {                         // or handle both
+    case Result.Ok(user) { }
+    case Result.Err(why) { }
+}
+load(path).unwrapOr(fallback)               // or a value instead
+```
+
+## Smallest example
+
+```xlang
+from "std" import println, Result
+
+fn half(n: i32) -> Result<i32, str> {
+    if n % 2 != 0 { return Result.Err("odd") }
+    return Result.Ok(n / 2)
+}
+
+fn quarter(n: i32) -> Result<i32, str> {
+    local h = half(n)?
+    return half(h)
+}
+
+@entry fn main() -> i32 {
+    println("{}", quarter(12).unwrap())
+    println("{}", quarter(6).unwrapErr())
+    return 0
+}
+```
+
+```output
+3
+odd
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import format, HashMap, Option, println, Result, String, toI64
+
+enum ConfigError {
+    MissingKey(String)
+    BadNumber(String)
+}
+
+fn describe(e: *ConfigError) -> String {
+    switch *e {
+        case ConfigError.MissingKey(key) { return format("no `{}`", &key) }
+        case ConfigError.BadNumber(text) { return format("`{}` is no number", &text) }
+    }
+}
+
+/// Reads lines of the form `key=value`.
+fn parse(text: str) -> HashMap<String, String> {
+    local out = HashMap<String, String>()
+    for line in String(text).split("\n") {
+        local at = line.find("=")
+        if at < 0 { continue }
+        out.put(String(line.asStr()[..at as usize]), String(line.asStr()[at as usize + 1..]))
+    }
+    return out
+}
+
+fn number(config: *HashMap<String, String>, key: str) -> Result<i64, ConfigError> {
+    // `?` works on Option only in a function that returns an Option: `okOr` makes it a Result.
+    local text = config.get(String(key)).okOr(ConfigError.MissingKey(String(key)))?
+    local out: i64 = 0
+    if !toI64(text, &out) { return Result.Err(ConfigError.BadNumber(text.clone())) }
+    return Result.Ok(out)
+}
+
+fn area(config: *HashMap<String, String>) -> Result<i64, ConfigError> {
+    return Result.Ok(number(config, "width")? * number(config, "height")?)
+}
+
+@entry fn main() -> i32 {
+    for text in ["width=4\nheight=5", "width=4", "width=4\nheight=tall"] {
+        local config = parse(*text)
+        switch area(&config) {
+            case Result.Ok(n) { println("area {}", n) }
+            case Result.Err(e) { println("error: {}", describe(&e)) }
+        }
+    }
+    return 0
+}
+```
+
+```output
+area 20
+error: no `height`
+error: `tall` is no number
+```
+
+## Methods
+
+| Option | Result | Gives |
+| --- | --- | --- |
+| `isSome()` `isNone()` | `isOk()` `isErr()` | a `bool` |
+| `unwrap()` | `unwrap()` | the value; panics when there is none |
+| `expect("text")` | `expect("text")` | the same with a text of yours |
+| `unwrapOr(other)` | `unwrapOr(other)` | the value, or `other` |
+| | `unwrapErr()` | the error |
+| `map(f)` `andThen(f)` | `map(f)` `andThen(f)` `mapErr(f)` | another Option or Result |
+| `okOr(error)` | `okOption()` `errOption()` | the other type |
+
+## Rules
+
+- `e?` on a `Result<T, E>` needs a function that returns a `Result<U, E>` with the same `E`; use `mapErr` to change it. On an `Option` it needs a function that returns an `Option` (`E0763`).
+- `?` runs the drops and the `defer` of the block before it returns.
+- An error type is any type. An enum with one variant per cause lets the caller tell them apart; `str` or `String` is enough when the text is only shown.
+- `unwrap` is for tests and for what cannot fail. When it does fail, the program panics.
+- A result that nobody looks at is a mistake: handle it or write `f()?`.
+- `unwrap()`, `expect()`, `unwrapOr()` and `okOr()` take the Option or Result over; it is used up.
+- `?` works on every generic enum with two variants of the form of `Option` or `Result`. The compiler does not know these two by name.
+- Use a [panic](/language/panics/) for a mistake in the program, a `Result` for what can go wrong in the world: files, networks, input.
+
+## Mistakes
+
+`?` in a function that returns something else:
+
+```xlang fails=E0763
+from "std" import Result
+
+fn half(n: i32) -> Result<i32, str> {
+    return n % 2 == 0 ? Result.Ok(n / 2) : Result.Err("odd")
+}
+
+@entry fn main() -> i32 {
+    local h = half(4)?
+    return h
+}
+```
+
+```xlang exit=2
+from "std" import Result
+
+fn half(n: i32) -> Result<i32, str> {
+    if n % 2 != 0 { return Result.Err("odd") }
+    return Result.Ok(n / 2)
+}
+
+@entry fn main() -> i32 {
+    switch half(4) {
+        case Result.Ok(h) { return h }
+        case Result.Err(why) { return 100 }
+    }
+}
+```
+
+## Related
+
+[`switch`](/language/switch/), [Panics](/language/panics/), [`std/collections`](/std/reference/collections/)

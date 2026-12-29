@@ -1,0 +1,13 @@
+{
+  "groups": [
+    { "title": "Start here", "pages": ["index", "one-page", "not-in-xlang"] },
+    { "title": "Basics", "pages": ["program", "variables", "numbers", "operators", "strings", "control-flow", "functions", "closures"] },
+    { "title": "Data", "pages": ["arrays-and-slices", "tuples", "structs", "enums", "switch", "classes", "interfaces", "generics"] },
+    { "title": "Memory", "pages": ["ownership", "pointers", "lending", "defer"] },
+    { "title": "Errors", "pages": ["results", "panics"] },
+    { "title": "Larger programs", "pages": ["modules", "entry", "tests", "contracts"] },
+    { "title": "Code that runs at build time", "pages": ["constants", "conditional", "macros", "attribute-functions"] },
+    { "title": "Close to the machine", "pages": ["layout", "external-code", "atomics-and-asm", "roles", "thread-local"] },
+    { "title": "Reference", "pages": ["keywords", "attributes", "builtins", "grammar"] }
+  ]
+}

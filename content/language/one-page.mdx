@@ -1,0 +1,289 @@
+---
+title: The language on one page
+description: Every construct of xlang in one program that compiles, all rules, and what does not exist. Enough to write correct xlang.
+---
+
+This page is also at `/xlang.md` as plain text. Programs on it are compiled and run by the build of this site.
+
+## What you can make
+
+- Programs for macOS, Linux and Windows on arm64 and x86-64, without a C compiler or an SDK.
+- Command line tools, servers, clients, libraries for C, C++ and Rust, desktop windows.
+- Firmware for Cortex-M, kernels without an operating system, Windows kernel drivers.
+
+## Commands
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hasirciogluhq/xlang/main/install.sh | sh   # installs the tool xl
+xl new app && cd app      # a project: xlang.toml and src/main.xl
+xl run                    # builds and runs it
+xl check                  # errors only, writes nothing
+xl test                   # builds and runs the @test functions
+xl build -O3              # the program in build/
+xl pkg install github.com/hasirciogluhq/xl-fetch     # adds a package
+```
+
+## Every construct in one program
+
+This program compiles without a warning and exits with 0.
+
+```xlang title="main.xl"
+from "std" import String, Vec, HashMap, Option, Result, println, format
+import * as thread from "std/thread"
+
+const LIMIT = 3                          // no type: takes the type of its use
+const TABLE: [i32; LIMIT] = [1, 2, 3]
+global counter: i32 = 0                  // constant initializer, never dropped
+type Names = Vec<String>
+
+enum Mode: u8 { Read, Write = 4 }        // value enum
+enum Shape {                             // payload enum
+    Dot
+    Line(i32)
+    Rect(i32, i32)
+}
+
+struct Point { x: i32, y: i32 }          // plain data, copied
+impl Point {
+    static fn origin() -> Point { return Point { x: 0, y: 0 } }
+    fn sum(self: *Point) -> i32 { return self.x + self.y }
+}
+fn ==(a: *Point, b: *Point) -> bool { return a.x == b.x && a.y == b.y }
+
+interface Area { fn area(self) -> i32 }
+impl Area for Point { fn area(self) -> i32 { return self.x * self.y } }
+fn areaOf(a: Area) -> i32 { return a.area() }              // dynamic: an interface value
+fn areaIn<T: Area>(a: *T) -> i32 { return a.area() }       // static: one copy per type
+
+class Animal {                           // a resource, an invariant or a base class
+    name: String
+    fn init(self, name: str) { self.name = String(name) }
+    fn drop(self) { counter += 1 }       // must accept zero bytes
+    fn &(self) -> str { return self.name.asStr() }         // `&animal` where a `str` is expected
+    virtual fn legs(self) -> i32 { return 0 }
+}
+class Dog : Animal {
+    fn init(self) { super.init("dog") }
+    override fn legs(self) -> i32 { return 4 }
+}
+
+enum ParseError { Empty, Bad(u8) }
+fn digit(text: str) -> Result<i32, ParseError> {
+    if text.len == 0 { return Result.Err(ParseError.Empty) }
+    local c = text[0]
+    if c < b'0' || c > b'9' { return Result.Err(ParseError.Bad(c)) }
+    return Result.Ok((c - b'0') as i32)
+}
+fn twice(text: str) -> Result<i32, ParseError> { return Result.Ok(digit(text)? * 2) }
+
+fn apply<F: fn(i32) -> i32>(f: F, x: i32) -> i32 { return f(x) }
+fn power(base: i32, exponent: u32 = 2) -> i32 {
+    local out = 1
+    for _ in 0..exponent { out *= base }
+    return out
+}
+macro square(x: expr) { x * x }
+
+fn size(s: Shape) -> i32 {
+    switch s {                           // must cover every variant, no fallthrough
+        case Shape.Dot { return 0 }
+        case Shape.Line(n) { return n }
+        case Shape.Rect(w, h) { return w * h }
+    }
+}
+
+fn work(arg: *void) { *(arg as *i32) = 7 }
+
+@test fn powerHasADefault() { assert!(power(3) == 9 && power(2, 5) == 32) }
+
+@entry fn main(argc: i32, argv: **u8) -> i32 {
+    local p = Point { x: 2, y: 3 }
+    p.x += 1
+    local buf: [u8; 4] = [0; 4]
+    local part: []i32 = TABLE[1..]       // slice; `[]mut T` can be written
+    local (q, r) = (7 / 2, 7 % 2)
+
+    local names: Names = Vec<String>()
+    names.push(String("a"))              // the Vec owns it now
+    names.push(format("b{}", 1))
+    for name, i in names { println("{} {}", i, name) }     // `name` is a *String into the Vec
+
+    local ages = HashMap<String, i32>()
+    ages.put(String("ada"), 36)
+
+    local dog: *Animal = new Dog() as *Animal
+    defer delete dog                     // no garbage collector
+    local text: str = &*dog
+
+    local k = 10
+    local sum = apply(|x| x + k, 1)      // closure, inlined
+    local seven = 0
+    thread.threadJoin(thread.threadStart(work, &seven as *void))
+
+    switch twice("4") {
+        case Result.Ok(v) { sum += v }
+        case Result.Err(e) { return 1 }
+    }
+    outer: for i in 0..=3 {
+        while true {
+            if i == 2 { break outer }
+            continue outer
+        }
+    }
+    try { panic("caught") } catch message { counter += 1 }
+#if os == "windows"
+    println("windows")
+#endif
+    local ok = areaOf(p) == 9 && areaIn(&p) == 9 && p.sum() == 6 && p != Point.origin() && sum == 19 && seven == 7
+        && size(Shape.Rect(2, 3)) == 6 && square!(1 + 2) == 9 && dog.legs() == 4 && text == "dog" && counter == 1
+        && q == 3 && r == 1 && part.len == 2 && buf.len == 4 && ages.length() == 1 && Mode.Write as u8 == 4
+    return ok ? 0 : 2
+}
+```
+
+```output
+0 a
+1 b1
+```
+
+## Rules
+
+**Text**
+
+- One statement per line. No `;` at the end of a line.
+- A comment is `//` to the end of the line; there is no `/* */`. `///` documents the declaration below it.
+- A string is `"text"`, a character is `b'x'` and has type `u8`, a raw string is `r"C:\dir"`, a text of several lines stands between `"""`.
+- Types are `PascalCase`; functions, variables and fields are `camelCase`; constants are `UPPER_CASE`.
+- Braces are required around every body, also of a one-line `if`. A condition needs no parentheses.
+
+**Variables**
+
+- `local x = 1` and `local x: u8 = 1` declare a variable inside a function. It can be changed.
+- `global x: i32 = 0` declares one at the top of a file. Its type is written and its value is a constant.
+- `const N = 3` declares a constant, in a function or at the top of a file.
+
+**Numbers**
+
+- The types are `i8 i16 i32 i64 isize`, `u8 u16 u32 u64 usize`, `f32 f64` and `bool`.
+- An integer literal is an `i32`, or the type its place wants. Lengths and indexes are `usize`.
+- A smaller integer converts to a larger one of the same sign by itself. Every other conversion is written `x as T`.
+- Overflow wraps. A division by zero and an index out of bounds panic.
+
+**Operators**
+
+- Binding, strongest first: `as`; `* / % & << >>`; `+ - | ^`; `== != < <= > >=`; `&&`; `||`; `? :`.
+- `x++` and `x += 1` are statements and have no value.
+- `==` works on numbers, `bool`, enums, `str` and types with a `fn ==`.
+
+**Functions**
+
+- `fn name(a: i32, b: str = "x") -> i32 { ... }`. Without `->` it returns nothing.
+- Every path of a function with a result ends in `return`. The last expression is not returned by itself.
+- Arguments have no names at the call. Only the last parameters may have default values.
+- Functions with the same name and other parameter types may stand side by side.
+
+**Control flow**
+
+- `if`, `else if`, `else`; `while c { }`; `do { } while c`; `for i in 0..n { }` without `n`; `0..=n` with it; `for local i = 0; i < n; i++ { }`.
+- `for x in list` gives a **pointer** to each element: read it with `*x`. Over a `str` it gives the byte.
+- `for x, i in list` gives the index second.
+- `c ? a : b` is an expression. `if` and `switch` are statements and have no value.
+
+**Data**
+
+- `struct` is plain data and is copied. Its methods stand in `impl Name { }`, with `self: *Name`.
+- `class` has fields and methods, `init`, `drop`, one base class. It is made with `Name(args)`.
+- `enum` is a list of names, or of variants with values: `Shape.Line(3)`. Write the name of the enum in front, always.
+- `switch` has `case A { }` arms with braces, no fallthrough and no `break`. On an enum with values it covers every variant or has a `default`.
+
+**Memory**
+
+- A type with a `drop`, or with a part that has one (`String`, `Vec`), **moves** when it is used as a value: passed, returned, assigned. A use of the old name is the error `E0780`.
+- To keep it, pass its address, `f(&x)` with a parameter `*T`, or a copy, `f(x.clone())`.
+- A part is not moved out of its owner (`E0720`): take its address or `clone()` it.
+- A variable drops its value at the end of its block. Nobody calls `free` for a `String` or a `Vec`.
+- `new T(...)` puts a value on the heap and gives `*T`. The program calls `delete p`.
+- `*T`, `str` and `[]T` own nothing. What they point at must live longer.
+- `defer statement` runs it when the block is left.
+
+**Errors**
+
+- A function that can fail returns `Result<T, E>`; one that may have nothing returns `Option<T>`.
+- `e?` takes the value out, or returns the failure from the function. The function returns the same error type.
+- `panic("text")` ends the program with a stack trace, or continues in the nearest `try { } catch message { }`.
+
+**Modules**
+
+- A file is a module. `from "std" import println`, `from "geometry" import Point` for `geometry.xl` beside the file, `import * as fs from "std/io"`.
+- Only what has `export` in front can be imported.
+- A program has one `@entry fn main() -> i32`.
+
+## What does not exist
+
+| Not in xlang | Write |
+| --- | --- |
+| `let`, `var`, `mut x`, `x := 1` alone | `local x = 1` |
+| `null`, `None` for a pointer | `nil` |
+| `func`, `function`, `def`, `pub` | `fn`, `export fn` |
+| `trait`, `impl Trait` | `interface`, `impl I for T` |
+| `match`, `=>` | `switch` with `case P { }` |
+| `if` or a block as a value | `c ? a : b`, or a variable that is assigned |
+| `Some(x)`, `Ok(x)` alone | `Option.Some(x)`, `Result.Ok(x)` |
+| `&mut x`, `&str`, lifetimes `'a` | `&x`, `str` |
+| `Vec::new()`, `String::from("a")`, `vec![]` | `Vec<i32>()`, `String("a")` |
+| `println!("...")` | `println("...")` |
+| `x.len()` of a slice or `str` | `x.len`; a `Vec` or a `String` has `x.length()` |
+| `where`, named arguments, `async`/`await`, typed exceptions, reflection, inheritance from two classes | nothing of the kind |
+
+## Building blocks of the standard library
+
+```xlang
+from "std" import HashMap, I32Key, Option, println, String, Vec
+
+@entry fn main() -> i32 {
+    local list = Vec<i32>()
+    list.push(3)
+    list.push(1)
+    list.sort()
+    println("{} {} {}", list.length(), *list.get(0), *list.last())
+
+    local text = String("a,b")
+    text.append("!")
+    println("{} {}", &text, text.length())
+
+    local map = HashMap<String, i32>()
+    map.put(String("one"), 1)
+    switch map.get(String("one")) {               // a pointer to the value, or None
+        case Option.Some(value) { println("found {}", *value) }
+        case Option.None { println("missing") }
+    }
+    for entry in map { println("{} = {}", entry.0, *entry.1) }
+
+    local ids = HashMap<I32Key, i32>()            // an integer key stands in I32Key, I64Key or U64Key
+    ids.put(I32Key { v: 7 }, 70)
+    println("{} {}", ids.length(), ids.containsKey(I32Key { v: 7 }))
+    return 0
+}
+```
+
+```output
+2 1 3
+a,b! 4
+found 1
+one = 1
+1 true
+```
+
+A `Vec` has no `list[0]`: read with `*list.get(0)`, write with `list.set(0, value)`.
+
+Everything else is listed in the [reference of the standard library](/std/). HTTP, TLS, databases, windows and fibers are [packages](/packages/).
+
+## When the compiler complains
+
+- Each message has a code. `xlc --explain E0780` explains it, and every code has [a page](/compiler/errors/).
+- `E0780`, use of a moved value: pass `&x` or `x.clone()`.
+- `E0720`, move out of a field, an element or a pointer: use its address or `clone()`.
+- `E0708`, wrong type: write `as` for numbers; write `*x` when `x` comes from a `for`.
+- `E0706`, unknown name: import it, or write the enum's name in front of the variant.
+- `E0750`, a `switch` that misses a variant: add the `case` or a `default`.
+- `E0764`, a path without `return`: end every path with one.

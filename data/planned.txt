@@ -1,0 +1,11 @@
+/packages/
+/packages/async/
+/xl/packages/
+/xl/test/
+/compiler/verify/
+/compiler/targets/
+/compiler/linker/
+/guides/c/
+/guides/cpp/
+/guides/rust/
+/guides/bare-metal/

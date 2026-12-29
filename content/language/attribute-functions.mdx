@@ -1,0 +1,188 @@
+---
+title: Attribute functions and @derive
+description: Code written for a type by the compiler - ready-made derives, and attribute functions of your own.
+---
+
+An attribute function reads the description of a type or a function while the program is compiled, and returns source that is added to the file. `@derive` runs several of them.
+
+## Form
+
+```xlang fragment
+@derive(equality, clone)
+struct Name { }
+
+@attribute export fn name(decl: str) -> str { }                   // used as @name
+@attribute export fn name(decl: str, prefix: str) -> str { }      // used as @name("x")
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+from "std/derive" import display, equality
+
+@derive(equality, display)
+struct Point { x: i32, y: i32 }
+
+@entry fn main() -> i32 {
+    local a = Point { x: 1, y: 2 }
+    local b = Point { x: 1, y: 2 }
+    println("{} {}", &a, a == b)
+    return 0
+}
+```
+
+```output
+Point { x: 1, y: 2 } true
+```
+
+## The derives of the standard library
+
+Import them from `"std/derive"`.
+
+| Name | Writes |
+| --- | --- |
+| `equality` | `fn ==`: every field is equal |
+| `display` | `impl Display`: the type prints with `{}` |
+| `hashKey` | `impl HashKey`: the type is a key of a `HashMap` or an element of a `HashSet` |
+| `clone` | `fn clone()`: a full copy, also of the `String` and `Vec` fields |
+| `defaultValue` | `static fn defaultValue()`: zeros, empty texts and empty lists |
+
+They work on a `struct` and on a `class`. A field marked `@skip` is left out.
+
+```xlang title="main.xl"
+from "std" import HashMap, println, String
+from "std/derive" import clone, defaultValue, display, equality, hashKey
+
+@derive(equality, hashKey)
+struct Cell { x: i32, y: i32 }
+
+@derive(display, clone, defaultValue)
+struct User {
+    name: String
+    age: i32
+    @skip secret: i32
+}
+
+@entry fn main() -> i32 {
+    local names = HashMap<Cell, i32>()
+    names.put(Cell { x: 1, y: 2 }, 50)
+    println("{}", *names.get(Cell { x: 1, y: 2 }).unwrap())
+
+    local ada = User { name: String("Ada"), age: 36, secret: 7 }
+    local older = ada.clone()
+    older.age += 1
+    println("{}", &ada)
+    println("{}", &older)
+    println("{}", &User.defaultValue())
+    return 0
+}
+```
+
+```output
+50
+User { name: Ada, age: 36 }
+User { name: Ada, age: 37 }
+User { name: , age: 0 }
+```
+
+## One of your own
+
+The function gets the description of the declaration as text and returns source as text.
+
+```xlang title="main.xl"
+from "std" import println
+from "std/meta" import parseDecl, Source
+
+/// `@describe` adds `fn describePoint()` for a struct `Point`: it prints the fields and their types.
+@attribute fn describe(decl: str) -> str {
+    local d = parseDecl(decl)
+    local out = Source()
+    out.put("fn describe")
+    out.putString(&d.name)
+    out.put("() {\n")
+    for field in d.fields {
+        out.put("    println(\"")
+        out.putString(&field.name)
+        out.put(" is ")
+        out.putString(&field.ty)
+        out.put("\")\n")
+    }
+    out.put("}\n")
+    return out.finish()
+}
+
+@describe
+struct Point { x: i32, label: str }
+
+@entry fn main() -> i32 {
+    describePoint()
+    return 0
+}
+```
+
+```output
+x is i32
+label is str
+```
+
+`parseDecl` reads the description: `name`, `kind`, `fields`, `members`, `methods`, `params`. `Source` collects the text, and `finish()` returns it so that it stays valid after the function. A `str` of a local `String` would not.
+
+### The description
+
+One fact per line. The first line is the kind and the name.
+
+| Line | Meaning |
+| --- | --- |
+| `struct P` `class C` `enum E` `fn f` | the declaration |
+| `attr NAME ARGS` | an attribute of the declaration, or of the field above |
+| `generic T` | a type parameter |
+| `base Root` | the base class |
+| `field x i32` | a field and its type as written |
+| `member Red` | a member of an enum |
+| `value i32` | a value of the member above |
+| `method get` | a method of a class |
+| `param x i32` | a parameter of a function |
+| `returns i32` | the result of a function |
+
+Skip a line you do not know: later versions may add some.
+
+## Rules
+
+- The function has the parameter `decl: str`, then integers, `bool` or `str`, then optionally a `[]str` for all other arguments.
+- Arguments may have names at the use: `@named(prefix = "x")`. A wrong or missing one is `E0784`.
+- The result is parsed and added at the end of the file that uses the attribute. It may use attributes and macros again.
+- The function runs under the rules of [compile-time calls](/language/constants/). `format` does not run there yet.
+- An attribute nobody knows is the warning `W0777`.
+- `xlc --dump-expanded` prints all generated source.
+
+## Mistakes
+
+A derive without its import:
+
+```xlang fails=E0784
+from "std" import println
+
+@derive(equality)
+struct Point { x: i32 }
+
+@entry fn main() -> i32 { return 0 }
+```
+
+```xlang
+from "std" import println
+from "std/derive" import equality
+
+@derive(equality)
+struct Point { x: i32 }
+
+@entry fn main() -> i32 {
+    local a = Point { x: 1 }
+    local b = Point { x: 1 }
+    return a == b ? 0 : 1
+}
+```
+
+## Related
+
+[Macros](/language/macros/), [All attributes](/language/attributes/), [`std/derive`](/std/reference/derive/), [`std/meta`](/std/reference/meta/)

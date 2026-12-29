@@ -1,0 +1,172 @@
+---
+title: Pointers and memory
+description: Addresses, nil, the heap with new and delete, conversions between addresses, and what is not checked.
+---
+
+A pointer `*T` holds the address of a `T`. It owns nothing: when it ends, nothing is freed.
+
+## Form
+
+```xlang fragment
+*T                     // the type; *void is an address of unknown type
+&x                     // the address of x
+*p                     // the value behind p, for reading and writing
+p.field   p.method()   // no star is needed for a part
+p[i]                   // the i-th T behind p, not checked
+nil                    // the pointer that points nowhere
+new T(args)            // an object on the heap, gives *T
+new T { field: 1 }     // the same for a struct
+new(p) T(args)         // makes the object in memory you already have
+delete p               // drops the object and frees its memory
+p as usize             // the address as a number, and back: n as *T
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+@entry fn main() -> i32 {
+    local n = 5
+    local p = &n
+    *p = 6
+    println("{}", n)
+    return 0
+}
+```
+
+```output
+6
+```
+
+## A real example
+
+A linked list by hand, to show the heap. In real code, use `Vec` or `Box`.
+
+```xlang title="main.xl"
+from "std" import println
+
+struct Node {
+    value: i32
+    next: *Node
+}
+
+class Stack {
+    top: *Node
+    count: usize
+
+    fn init(self) {
+        self.top = nil
+        self.count = 0
+    }
+
+    fn drop(self) {
+        while self.top != nil {
+            local next = self.top.next
+            delete self.top
+            self.top = next
+        }
+    }
+
+    fn push(self, value: i32) {
+        self.top = new Node { value: value, next: self.top }
+        self.count += 1
+    }
+
+    /// The highest node with `value`, nil when there is none.
+    fn find(self, value: i32) -> *Node {
+        local at = self.top
+        while at != nil && at.value != value { at = at.next }
+        return at
+    }
+}
+
+@entry fn main() -> i32 {
+    local s = Stack()
+    for i in 1..=3 { s.push(i * 10) }
+
+    local node = s.find(20)
+    if node != nil {
+        node.value = 25               // changes the node in the list
+        println("then {}", node.next.value)
+    }
+    println("{} {}", s.find(25) != nil, s.find(99) == nil)
+    return 0
+}
+```
+
+```output
+then 10
+true true
+```
+
+## Rules
+
+- A pointer to a `const` or to a temporary cannot be taken; store the value in a `local` first.
+- `nil` fits every pointer type. Test with `p != nil` before the use of a pointer that may be `nil`.
+- Following `nil`, a freed address or a wrong one is not checked. On the usual systems the program is ended by the system. In code that must not fail, prove it with [`xlc --verify`](/language/contracts/).
+- `new` uses the allocator of the standard library. Each `new` needs one `delete`, or an owner such as `Box` that does it.
+- `delete nil` does nothing.
+- A pointer to a local must not outlive the block of the local. Returning one is `E0767`.
+- `p[i]` steps in units of `T`. There is no `p + i`: write `&p[i]`, or go through a number: `(p as usize + 16) as *T`.
+- `*T` becomes `*void` by itself. Back, and between other types, needs `as`.
+- Pointers of one type compare with `==` and `!=`.
+- `*mut`, `&mut`, `->` and references do not exist. Every pointer may write.
+- Prefer, in this order: a value, a `[]T` or `str` parameter, `*T` as a parameter, `Box<T>`, and `new` with `delete` last.
+
+## Raw memory
+
+These functions work below the rules of ownership. Containers use them; a program seldom does.
+
+| | |
+| --- | --- |
+| `allocate(size, align)`, `free(p)` from `std/mem` | memory without an object |
+| `memcpy`, `memmove`, `memset`, `memcmp` from `std/mem` | whole blocks of bytes |
+| `sizeOf(T)`, `alignOf(T)`, `offsetOf(T, field)` | sizes, known when compiling |
+| `__builtin_read(p)`, `__builtin_write(p, v)` | copies a value without moving or dropping |
+
+## Mistakes
+
+The address of a local that ends:
+
+```xlang fails=E0767
+fn make() -> *i32 {
+    local n = 5
+    return &n
+}
+
+@entry fn main() -> i32 { return *make() }
+```
+
+Return the value, or make the object on the heap:
+
+```xlang exit=5
+fn make() -> i32 {
+    local n = 5
+    return n
+}
+
+@entry fn main() -> i32 { return make() }
+```
+
+Adding to a pointer:
+
+```xlang fails=E0709
+@entry fn main() -> i32 {
+    local a: [i32; 3] = [1, 2, 3]
+    local p = &a[0]
+    return *(p + 2)
+}
+```
+
+```xlang exit=3
+@entry fn main() -> i32 {
+    local a: [i32; 3] = [1, 2, 3]
+    local p = &a[0]
+    return p[2]
+}
+```
+
+## Related
+
+[Ownership](/language/ownership/), [Layout](/language/layout/), [`std/mem`](/std/reference/mem/)

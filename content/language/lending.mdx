@@ -1,0 +1,110 @@
+---
+title: Lending
+description: How &value gives a str or a slice, how a type of your own does the same, and how long a view is valid.
+---
+
+A **view** looks at data that somebody else owns: a `str` at text, a `[]T` at a list. Views are cheap to pass and copy nothing. `&value` lends a view where one is expected.
+
+## Smallest example
+
+```xlang
+from "std" import println, String, Vec
+
+fn count(text: str) -> usize { return text.len }
+fn first(list: []i32) -> i32 { return list[0] }
+
+@entry fn main() -> i32 {
+    local name = String("Ada")
+    local list = Vec<i32>()
+    list.push(7)
+    println("{} {}", count(&name), first(&list))
+    return 0
+}
+```
+
+```output
+3 7
+```
+
+## A type that lends
+
+A type lends when it has the operator `&` with one operand.
+
+```xlang title="main.xl"
+from "std" import println, String, Vec
+
+class Document {
+    title: String
+    lines: Vec<String>
+
+    fn init(self, title: str) {
+        self.title = String(title)
+        self.lines = Vec<String>()
+    }
+
+    fn &(self) -> str { return self.title.asStr() }          // a Document as text: its title
+}
+
+fn shout(text: str) { println("{}!", text) }
+
+@entry fn main() -> i32 {
+    local d = Document("Notes")
+    d.lines.push(String("short"))
+    d.lines.push(String("a longer line"))
+    shout(&d)
+    println("{}", &d == "Notes")
+    return 0
+}
+```
+
+```output
+Notes!
+true
+```
+
+## Rules
+
+- `&x` lends only where a `str` or a slice is expected: an argument, a `return`, a variable or field with that type, and one side of a comparison whose other side is a view. Everywhere else it is the address.
+- A pointer `p: *String` lends too: `f(p)`.
+- The operator returns `str`, `[]T` or `[]mut T` (`E0768`). A type has one such operator.
+- A function that takes the pointer itself wins over one that takes the view.
+- A view must not live longer than its owner. The compiler refuses to return a view of a local, to store it in a global, and to assign it to a variable of an outer block (`E0767`).
+- **Not checked:** a view that a method returned, such as `text.asStr()`, and one that a function stored somewhere. Take care that the owner lives longer.
+- A view of a `Vec` or a `String` ends when that grows, since its data may move. Take the view again.
+
+## Mistakes
+
+A view that lives longer than its owner:
+
+```xlang fails=E0767
+from "std" import println, String
+
+@entry fn main() -> i32 {
+    local view: str = ""
+    {
+        local text = String("inner")
+        view = &text
+    }
+    println("{}", view)
+    return 0
+}
+```
+
+```xlang
+from "std" import println, String
+
+@entry fn main() -> i32 {
+    local text = String("inner")
+    local view: str = &text
+    println("{}", view)
+    return 0
+}
+```
+
+```output
+inner
+```
+
+## Related
+
+[Strings](/language/strings/), [Arrays and slices](/language/arrays-and-slices/), [Ownership](/language/ownership/)

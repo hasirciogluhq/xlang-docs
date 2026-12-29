@@ -1,0 +1,175 @@
+---
+title: Enums
+description: A list of named numbers, and a type that is one of several variants with values of their own.
+---
+
+`enum` makes two kinds of types.
+
+- A **value enum** is a list of names for numbers: `enum Color { Red, Green }`.
+- A **payload enum** is one of several variants, and a variant may carry values: `enum Shape { Dot, Circle(f64) }`. `Option` and `Result` are payload enums of the standard library.
+
+## Form
+
+```xlang fragment
+enum Color { Red, Green = 5, Blue }        // 0, 5, 6
+enum Level: u8 { Low = 1, High = 9 }       // stored as a u8
+enum Shape {                               // one variant per line, or with commas
+    Dot
+    Circle(f64)
+    Rect(f64, f64)
+}
+enum Tree<T> { Leaf, Node(T, *Tree<T>) }   // with a type parameter
+Color.Red   Shape.Dot   Shape.Circle(2.0)  // values: the enum's name is always in front
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+enum Light { Red, Yellow, Green }
+
+@entry fn main() -> i32 {
+    local now = Light.Red
+    if now == Light.Red { println("stop") }
+    println("{}", now as i32)
+    return 0
+}
+```
+
+```output
+stop
+0
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import format, println, String, Vec
+
+enum Command {
+    Quit
+    Move(i32, i32)
+    Say(String)
+}
+
+impl Command {
+    fn describe(self: *Command) -> String {
+        switch *self {
+            case Command.Quit { return String("quit") }
+            case Command.Move(x, y) { return format("move by {},{}", x, y) }
+            case Command.Say(text) { return format("say \"{}\"", &text) }
+        }
+    }
+}
+
+enum Expression {
+    Number(i64)
+    Add(*Expression, *Expression)
+    Times(*Expression, *Expression)
+}
+
+fn value(e: *Expression) -> i64 {
+    switch *e {
+        case Expression.Number(n) { return n }
+        case Expression.Add(a, b) { return value(a) + value(b) }
+        case Expression.Times(a, b) { return value(a) * value(b) }
+    }
+}
+
+@entry fn main() -> i32 {
+    local queue = Vec<Command>()
+    queue.push(Command.Move(3, -1))
+    queue.push(Command.Say(String("hi")))
+    queue.push(Command.Quit)
+    for c in queue { println("{}", c.describe()) }
+
+    local two = Expression.Number(2)
+    local five = Expression.Number(5)
+    local sum = Expression.Add(&two, &five)
+    local all = Expression.Times(&sum, &two)
+    println("(2 + 5) * 2 = {}", value(&all))
+    return 0
+}
+```
+
+```output
+move by 3,-1
+say "hi"
+quit
+(2 + 5) * 2 = 14
+```
+
+## Rules
+
+**Both kinds**
+
+- A value is written with the name of the enum: `Color.Red`. `Red` alone is unknown.
+- An enum may have an `impl` with methods, as a struct has.
+
+**Value enums**
+
+- The first member is 0 and each next one is one more, unless `= n` says otherwise.
+- `enum Name: u8` sets the type it is stored in. Without it, it is an `i32`.
+- `==`, `!=`, `&`, `|` and `^` work on them. `as` converts to a number and back: `2 as Light`. The compiler does not check that such a member exists.
+- `enum Name: *u8` and `enum Name: f64` exist too: every member then needs a value.
+
+**Payload enums**
+
+- A variant is made like a call: `Shape.Rect(2.0, 3.0)`. One without values has no parentheses: `Shape.Dot`.
+- The values are read with [`switch`](/language/switch/). There is no other way to reach them.
+- A payload enum has no `= n` members and no `: u8` (`E0747`).
+- `==` needs a `fn ==`.
+- It moves when a payload needs drop, and drops the payload of the variant it holds.
+- It cannot hold itself by value. Use a pointer, `*Tree`, or `Box<Tree>`.
+- Its size is that of the largest variant plus a tag.
+- With type parameters the type must be known where the value is made: `local r: Result<i32, str> = Result.Ok(1)` (`E0756`).
+
+## Mistakes
+
+A variant without the name of its enum:
+
+```xlang fails
+enum Shape { Dot, Circle(f64) }
+
+@entry fn main() -> i32 {
+    local s = Circle(2.0)
+    return 0
+}
+```
+
+```xlang
+enum Shape { Dot, Circle(f64) }
+
+@entry fn main() -> i32 {
+    local s = Shape.Circle(2.0)
+    switch s {
+        case Shape.Dot { return 1 }
+        case Shape.Circle(r) { return r == 2.0 ? 0 : 1 }
+    }
+}
+```
+
+A generic variant whose type nothing says:
+
+```xlang fails=E0756
+from "std" import Option
+
+@entry fn main() -> i32 {
+    local nothing = Option.None
+    return 0
+}
+```
+
+```xlang
+from "std" import Option
+
+@entry fn main() -> i32 {
+    local nothing: Option<i32> = Option.None
+    return nothing.isNone() ? 0 : 1
+}
+```
+
+## Related
+
+[`switch`](/language/switch/), [Option, Result and `?`](/language/results/), [Structs](/language/structs/)

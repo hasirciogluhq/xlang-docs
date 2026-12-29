@@ -1,0 +1,200 @@
+---
+title: switch and patterns
+description: Choosing by value, by range, by text or by the variant of an enum, and taking its values out.
+---
+
+`switch` compares a value with the patterns of its cases and runs the first that fits. An arm ends by itself: there is no `break` and no fallthrough.
+
+## Form
+
+```xlang fragment
+switch value {
+    case 1, 2, 3 { }                     // one of several
+    case 10..20 { }                      // a range without its end; 10..=20 with it
+    case "get" { }                       // a text
+    case Color.Red { }                   // a member of an enum
+    case Shape.Circle(r) { }             // a variant; r is its value
+    case Shape.Rect(_, 0.0) { }          // _ ignores a value, 0.0 must be equal
+    default { }                          // everything else
+}
+switch {                                 // no value: the first true condition
+    case x < 0 { }
+    default { }
+}
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+fn name(day: i32) -> str {
+    switch day {
+        case 6, 7 { return "weekend" }
+        case 1..=5 { return "weekday" }
+        default { return "no day" }
+    }
+}
+
+@entry fn main() -> i32 {
+    println("{} {} {}", name(6), name(2), name(9))
+    return 0
+}
+```
+
+```output
+weekend weekday no day
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import Option, println, String
+
+enum Event {
+    Key(u8)
+    Click(i32, i32)
+    Paste(Option<String>)
+    Close
+}
+
+fn handle(event: Event) -> i32 {
+    switch event {
+        case Event.Key(b'a'..=b'z') { println("a letter") }
+        case Event.Key(code) { println("key {}", code) }
+        case Event.Click(0, _), Event.Click(_, 0) { println("click on the border") }
+        case Event.Click(x, y) { println("click at {},{}", x, y) }
+        case Event.Paste(Option.Some(text)) { println("paste {} bytes", text.length()) }
+        case Event.Paste(Option.None) { println("nothing to paste") }
+        case Event.Close { return 1 }
+    }
+    return 0
+}
+
+fn size(bytes: i64) -> str {
+    switch {
+        case bytes < 1024 { return "small" }
+        case bytes < 1024 * 1024 { return "medium" }
+        default { return "large" }
+    }
+}
+
+@entry fn main() -> i32 {
+    handle(Event.Key(b'q'))
+    handle(Event.Key(27))
+    handle(Event.Click(0, 9))
+    handle(Event.Click(4, 5))
+    handle(Event.Paste(Option.Some(String("hello"))))
+    handle(Event.Paste(Option.None))
+    println("closed: {}", handle(Event.Close))
+    println("{}", size(5000))
+    return 0
+}
+```
+
+```output
+a letter
+key 27
+click on the border
+click at 4,5
+paste 5 bytes
+nothing to paste
+closed: 1
+medium
+```
+
+## Rules
+
+- `switch` works on integers, `bool`, enums and `str`.
+- A pattern is a constant, a range of integers, a variant, `_`, or inside a variant a name that takes the value.
+- A name inside a variant always takes the value. It is never compared with a `const` of that name.
+- Several patterns stand in one `case` with commas. A `case` that takes values out has one pattern only (`E0749`).
+- On a payload enum, every variant needs a `case`, or there is a `default` (`E0750`). The message names what is missing.
+- On other types a value that fits no `case` runs nothing.
+- A case that can never be reached is an error.
+- `break` and `continue` inside an arm belong to the loop around the `switch`.
+- `switch` is a statement. It has no value; use `return` or assign in the arms.
+
+**What happens to the values**
+
+- `switch x` on a local whose payload needs drop, such as a `String`, **takes** the value: `x` is moved, and the names of the arm own the parts.
+- `switch *p` and `switch x.field` only **look**: the names stand for the values inside, and moving one out is `E0720`. Use `text.clone()` or `&text`.
+
+```xlang
+from "std" import Option, println, String
+
+struct Page { title: Option<String> }
+
+fn show(page: *Page) {
+    switch page.title {                                    // looks: the page keeps its title
+        case Option.Some(title) { println("{}", &title) }
+        case Option.None { println("untitled") }
+    }
+}
+
+@entry fn main() -> i32 {
+    local page = Page { title: Option.Some(String("Home")) }
+    show(&page)
+    show(&page)
+    return 0
+}
+```
+
+```output
+Home
+Home
+```
+
+## Mistakes
+
+A variant is missing:
+
+```xlang fails=E0750
+enum Shape { Dot, Line(i32), Box(i32, i32) }
+
+fn area(s: Shape) -> i32 {
+    switch s {
+        case Shape.Dot { return 0 }
+        case Shape.Box(w, h) { return w * h }
+    }
+}
+
+@entry fn main() -> i32 { return area(Shape.Dot) }
+```
+
+```xlang
+enum Shape { Dot, Line(i32), Box(i32, i32) }
+
+fn area(s: Shape) -> i32 {
+    switch s {
+        case Shape.Dot, Shape.Line { return 0 }
+        case Shape.Box(w, h) { return w * h }
+    }
+}
+
+@entry fn main() -> i32 { return area(Shape.Dot) }
+```
+
+Arms with `:` or `=>`:
+
+```xlang fails=E0002
+@entry fn main() -> i32 {
+    switch 3 {
+        case 3: return 0
+        default: return 1
+    }
+}
+```
+
+```xlang
+@entry fn main() -> i32 {
+    switch 3 {
+        case 3 { return 0 }
+        default { return 1 }
+    }
+}
+```
+
+## Related
+
+[Enums](/language/enums/), [Option, Result and `?`](/language/results/), [Control flow](/language/control-flow/)

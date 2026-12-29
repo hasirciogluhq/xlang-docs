@@ -1,0 +1,198 @@
+---
+title: Classes
+description: Types with a constructor, a destructor, methods, one base class and methods that a derived class replaces.
+---
+
+A `class` is a type that controls how it begins and ends. Use one for something that must be released, for a value with rules that every method keeps, and for a family of types with a common base.
+
+## Form
+
+```xlang fragment
+class Name {
+    field: i32
+    fn init(self, value: i32) { self.field = value }    // called Name(5)
+    fn drop(self) { }                                   // runs when the value ends
+    fn method(self) -> i32 { return self.field }        // called x.method()
+    static fn make() -> Name { return Name(1) }         // called Name.make()
+    virtual fn speak(self) -> str { return "" }         // a derived class may replace it
+}
+class Derived : Name {
+    fn init(self) { super.init(5) }
+    override fn speak(self) -> str { return "hi" }
+}
+Name(5)          // a value; it lives in the variable, not on the heap
+new Name(5)      // a value on the heap, gives *Name; ends with delete
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+
+class Counter {
+    n: i32
+    fn init(self) { self.n = 0 }
+    fn add(self) { self.n += 1 }
+}
+
+@entry fn main() -> i32 {
+    local c = Counter()
+    c.add()
+    c.add()
+    println("{}", c.n)
+    return 0
+}
+```
+
+```output
+2
+```
+
+## A real example
+
+```xlang title="main.xl"
+from "std" import println, String, Vec
+
+/// Something that is opened and must be closed.
+class Connection {
+    host: String
+    open: bool
+
+    fn init(self, host: str) {
+        self.host = String(host)
+        self.open = true
+        println("open {}", host)
+    }
+
+    fn drop(self) {
+        if self.open { println("close {}", &self.host) }
+    }
+
+    fn send(self, text: str) { println("{} <- {}", &self.host, text) }
+}
+
+class Shape {
+    name: String
+    fn init(self, name: str) { self.name = String(name) }
+    virtual fn area(self) -> i32 { return 0 }
+    fn report(self) { println("{} has area {}", &self.name, self.area()) }
+}
+
+class Square : Shape {
+    side: i32
+    fn init(self, side: i32) {
+        super.init("square")
+        self.side = side
+    }
+    override fn area(self) -> i32 { return self.side * self.side }
+}
+
+@entry fn main() -> i32 {
+    {
+        local c = Connection("db.local")
+        c.send("hello")
+    }                                              // drop runs here
+    println("--")
+
+    local shapes = Vec<*Shape>()
+    shapes.push(new Shape("point"))
+    shapes.push(new Square(3) as *Shape)
+    for s in shapes { (*s).report() }              // the area of the real class
+    for s in shapes { delete *s }
+    return 0
+}
+```
+
+```output
+open db.local
+db.local <- hello
+close db.local
+--
+point has area 0
+square has area 9
+```
+
+## Making a value
+
+- `Name(args)` makes a value: all bytes are zero first, then `init` runs.
+- Several `init` with other parameters may stand side by side. Parameters may have default values.
+- A class without an `init` is made as a struct is: `Name { field: 1 }`. With one, only `Name(args)` works (`E0723`).
+- `init` returns nothing and cannot fail. For a step that can fail, write a `static fn open(...) -> Result<Name, E>`.
+- A field that `init` does not set is zero. `W0779` warns when that field has an `init` of its own.
+
+## The end of a value
+
+- `drop` runs when the variable's block ends, when the owner of the value ends, or on `delete`.
+- After the `drop` of the class, its fields are dropped, the last one first, and then the base class.
+- `drop` must work on a value whose bytes are all zero: a variable without a value may reach it.
+- A class with a `drop`, or with a field that has one, moves instead of being copied. See [Ownership](/language/ownership/).
+- Do not call `x.drop()` yourself. End the block, or use `delete` for what `new` made.
+
+## Base classes
+
+- A class has at most one base class, and implements any number of [interfaces](/language/interfaces/).
+- `virtual` allows a derived class to replace a method; the replacement says `override` and has the same parameters. Without `virtual` a method cannot be replaced (`E0712`).
+- A virtual method runs the version of the class the object was made as, also through a pointer to the base.
+- `super.init(args)` is the first statement of an `init` when the base needs arguments. Without it, the `init` of the base without arguments runs.
+- A pointer to a derived class becomes one to its base with `as`: `new Square(3) as *Shape`.
+- When a base has fields and a derived class has virtual methods, the base must have a virtual method too (`E0804`).
+- Delete through a pointer to the base only when the base has a virtual method. Otherwise the drop of the derived class would be skipped (`E0766`).
+
+## Methods
+
+- `self` is a pointer to the object. `self.field` reads and writes it.
+- Methods may be overloaded. A `virtual` one cannot.
+- A method may have type parameters: `fn map<U>(self, f: fn(T) -> U) -> Box<U>`. It is not virtual then (`E0730`).
+- More methods may stand in an `impl Name { }`, with `self: *Name`.
+- There is no `private`. A field or function that others should not use is named in its comment; what a file does not `export` is not visible outside.
+
+## Mistakes
+
+A literal for a class with an `init`:
+
+```xlang fails=E0723
+class Counter {
+    n: i32
+    fn init(self, start: i32) { self.n = start }
+}
+
+@entry fn main() -> i32 {
+    local c = Counter { n: 5 }
+    return c.n
+}
+```
+
+```xlang exit=5
+class Counter {
+    n: i32
+    fn init(self, start: i32) { self.n = start }
+}
+
+@entry fn main() -> i32 {
+    local c = Counter(5)
+    return c.n
+}
+```
+
+Replacing a method that is not `virtual`:
+
+```xlang fails=E0712
+class Animal { fn legs(self) -> i32 { return 0 } }
+class Dog : Animal { override fn legs(self) -> i32 { return 4 } }
+
+@entry fn main() -> i32 { return 0 }
+```
+
+```xlang exit=4
+class Animal { virtual fn legs(self) -> i32 { return 0 } }
+class Dog : Animal { override fn legs(self) -> i32 { return 4 } }
+
+@entry fn main() -> i32 {
+    local d = Dog()
+    return d.legs()
+}
+```
+
+## Related
+
+[Structs](/language/structs/), [Ownership](/language/ownership/), [Pointers](/language/pointers/), [Interfaces](/language/interfaces/)
