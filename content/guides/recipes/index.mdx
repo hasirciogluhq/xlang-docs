@@ -1,0 +1,40 @@
+---
+title: Recipes
+description: Complete programs that each solve one job, and how to change them.
+---
+
+Each page is one program that compiles and runs, a few facts about how it works, and ways to change it.
+
+| I want to | Page |
+| --- | --- |
+| read arguments and print a usage text | [Command line tool](/guides/recipes/command-line-tool/) |
+| count the words of a file | [Count words](/guides/recipes/count-words/) |
+| read settings from a JSON file | [JSON config](/guides/recipes/json-config/) |
+| find the largest files in a folder | [Walk a folder](/guides/recipes/walk-directory/) |
+| start another program | [Run a command](/guides/recipes/run-a-command/) |
+| read a CSV file | [Parse CSV](/guides/recipes/parse-csv/) |
+| take values out of log lines | [Log parser](/guides/recipes/log-parser/) |
+| hash a large file | [Hash a file](/guides/recipes/hash-file/) |
+| use several CPU cores for one sum | [Parallel sum](/guides/recipes/parallel-sum/) |
+| hand jobs to worker threads | [Worker queue](/guides/recipes/worker-queue/) |
+| answer network clients | [TCP server](/guides/recipes/tcp-server/) |
+| move between states | [State machine](/guides/recipes/state-machine/) |
+| let other code react to events | [Callbacks](/guides/recipes/plugin-style-callbacks/) |
+| print aligned columns | [Text table](/guides/recipes/text-table/) |
+| parse and compute an expression | [Calculator](/guides/recipes/simple-calculator/) |
+| build a list or a tree | [Linked list and tree](/guides/recipes/linked-list-and-tree/) |
+| test my functions | [Unit tests](/guides/recipes/unit-tests/) |
+| measure how long a function takes | [Benchmark](/guides/recipes/benchmark-a-function/) |
+
+## Run a recipe
+
+Save the program as `main.xl`, then:
+
+```sh
+xl run main.xl
+xl build main.xl -O3 -o tool
+```
+
+## Related
+
+[Standard library](/std/), [The language on one page](/language/one-page/)

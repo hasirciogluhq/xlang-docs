@@ -1,0 +1,72 @@
+---
+title: Command line tool
+description: Read arguments and options, print a usage text and return an exit code.
+---
+
+The tool adds or multiplies the numbers it is given. Without arguments it runs a built-in example so that this page can check it.
+
+```xlang
+from "std" import eprintln, println, String, toI64, Vec
+from "std/os/args" import fromArgv
+
+fn usage() {
+    eprintln("usage: calc (add|mul) NUMBER...")
+}
+
+/// Returns the exit status: 0 for success, 2 for a wrong call.
+fn run(args: *Vec<String>) -> i32 {
+    if args.length() < 2 {
+        usage()
+        return 2
+    }
+    local multiply = args.get(0).equals("mul")
+    if !multiply && !args.get(0).equals("add") {
+        usage()
+        return 2
+    }
+    local result: i64 = multiply ? 1 : 0
+    for i in 1..args.length() {
+        local n: i64 = 0
+        if !toI64(args.get(i), &n) {
+            eprintln("not a number: {}", args.get(i))
+            return 2
+        }
+        if multiply { result *= n }
+        else { result += n }
+    }
+    println("{}", result)
+    return 0
+}
+
+@entry fn main(argc: i32, argv: **u8) -> i32 {
+    local args = fromArgv(argc, argv)
+    args.remove(0)                        // the name of the program
+    if args.isEmpty() {
+        args.push(String("add"))
+        args.push(String("2"))
+        args.push(String("40"))
+    }
+    return run(&args)
+}
+```
+
+```output
+42
+```
+
+## How it works
+
+- `@entry fn main(argc: i32, argv: **u8)` receives the arguments on every system; `fromArgv` turns them into a `Vec<String>`.
+- `args.get(0)` is the address of the first argument. The first element of the raw list is the program path.
+- The value returned by `main` is the exit status. Messages for people go to standard error with `eprintln`.
+- `toI64` returns `false` when the whole text is not a number.
+
+## Change it
+
+- An option: walk the arguments and test `arg.startsWith("--")` before the numbers.
+- More commands: compare `args.get(0)` with each name and call one function for each.
+- For help text, flags and subcommands use the package `xl-cmd` from the [registry](/packages/).
+
+## Related
+
+[Input and output](/std/input/), [Entry point](/language/entry/)

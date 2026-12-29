@@ -1,0 +1,63 @@
+---
+title: Hash a file
+description: Compute the SHA-256 of a file of any size by reading it in pieces.
+---
+
+```xlang
+from "std" import files, fsClose, fsOpenRead, fsRead, fsWrite, println, Result, String
+from "std/crypto" import Sha256, sha256Final, sha256Init, sha256Update
+from "std/encoding" import hexEncode
+
+fn hashFile(path: *String) -> Result<String, str> {
+    local fd = fsOpenRead(path.cstr())
+    if fd < 0 { return Result.Err("cannot open") }
+    defer fsClose(fd)
+
+    local state = Sha256 { }
+    sha256Init(&state)
+    local piece: [u8; 4096] = [0; 4096]
+    while true {
+        local n = fsRead(fd, &piece[0], piece.len)
+        if n < 0 { return Result.Err("cannot read") }
+        if n == 0 { break }
+        sha256Update(&state, &piece[0], n as usize)
+    }
+
+    local digest: [u8; 32] = [0; 32]
+    sha256Final(&state, &digest[0])
+    local hex = String(64, b' ')
+    hexEncode(&digest[0], digest.len, hex.cstr())
+    return Result.Ok(hex)
+}
+
+@entry fn main() -> i32 {
+    local path = String("data.bin")
+    if !fsWrite(path.cstr(), "abc") { return 1 }
+    switch hashFile(&path) {
+        case Result.Ok(hex) { println("{}", &hex) }
+        case Result.Err(why) { println("{}", why) }
+    }
+    return files.removeFile(&path) ? 0 : 1
+}
+```
+
+```output
+ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+```
+
+## How it works
+
+- `fsRead` returns the bytes read, 0 at the end and a negative number on an error.
+- `sha256Update` takes each piece; the file never has to fit in memory.
+- `defer fsClose(fd)` closes the file on every way out.
+- `String(64, b' ')` makes a buffer of 64 bytes that `hexEncode` fills.
+
+## Change it
+
+- Text in memory: call `sha256(data, length, &digest[0])` once, see [Cryptography](/std/crypto/).
+- Larger pieces read faster: try 65536 bytes.
+- A keyed check: `hmacSha256` from `"std/crypto"`.
+
+## Related
+
+[Cryptography](/std/crypto/), [Files and folders](/std/files/), [`defer`](/language/defer/)

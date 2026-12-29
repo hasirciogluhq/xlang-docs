@@ -1,0 +1,70 @@
+---
+title: Parallel sum
+description: Split a list into parts, sum each part in its own thread and add the results.
+---
+
+```xlang
+from "std" import println, Vec
+from "std/thread" import Thread, threadJoin, threadStart
+
+const WORKERS = 4
+
+/// The part of the list one thread works on, and where it puts its answer.
+struct Part {
+    data: []i64
+    sum: i64
+}
+
+fn work(arg: *void) {
+    local part = arg as *Part
+    local total: i64 = 0
+    for x in part.data { total += *x }
+    part.sum = total
+}
+
+fn parallelSum(data: []i64) -> i64 {
+    local parts: [Part; WORKERS] = [Part { }; WORKERS]
+    local threads = Vec<Thread>()
+    local size = data.len / WORKERS
+    for i in 0..WORKERS {
+        local start = i as usize * size
+        local end = i == WORKERS - 1 ? data.len : start + size
+        parts[i].data = data[start..end]
+        threads.push(threadStart(work, &parts[i] as *void))
+    }
+    local total: i64 = 0
+    for i in 0..WORKERS {
+        threadJoin(*threads.get(i as usize))
+        total += parts[i].sum
+    }
+    return total
+}
+
+@entry fn main() -> i32 {
+    local data = Vec<i64>()
+    for i in 1..=1000000 { data.push(i as i64) }
+    println("{}", parallelSum(data.asSlice()))
+    return 0
+}
+```
+
+```output
+500000500000
+```
+
+## How it works
+
+- Each thread gets the address of its own `Part`, so no lock is needed.
+- A thread adds into a local and writes `part.sum` once.
+- `threadJoin` waits for a thread. Its `sum` is read only after that.
+- `parts` lives in `parallelSum`, which does not return before all threads ended.
+
+## Change it
+
+- One thread for each core: take the number from [`std/cpu`](/std/reference/cpu/).
+- A shared counter in place of parts: use a `Mutex`, see [Threads](/std/threads/).
+- Many short jobs: keep the threads and give them a queue, see [Worker queue](/guides/recipes/worker-queue/).
+
+## Related
+
+[Threads](/std/threads/), [Arrays and slices](/language/arrays-and-slices/)

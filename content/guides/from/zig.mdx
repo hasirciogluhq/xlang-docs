@@ -1,0 +1,241 @@
+---
+title: From Zig
+description: Zig forms and their xlang forms, programs side by side, typical mistakes and what has no equivalent.
+---
+
+The same: native code, explicit pointers, `defer`, errors as values, cross compilation from one machine. Not the same: no `comptime` (constants run functions at build time, generics are written with `<T>`), no allocator parameter (`String` and `Vec` own their memory and drop by themselves), no `errdefer`, no `try` for errors (`?` does that), and no optional or error union syntax.
+
+## Forms
+
+| You write in Zig | In xlang |
+| --- | --- |
+| `const x = 1;` | `local x = 1` |
+| `var x: u32 = 0;` | `local x: u32 = 0` |
+| `const N = 10;` at file scope | `const N = 10` |
+| `fn f(a: i32) i32` | `fn f(a: i32) -> i32` |
+| `pub fn main() !void` | `@entry fn main() -> i32` |
+| `pub fn` | `export fn` |
+| `const P = struct { x: i32 };` | `struct P { x: i32 }` |
+| `.{ .x = 1 }` | `P { x: 1 }` |
+| `?T` / `null` / `orelse` | `Option<T>` / `Option.None` / `unwrapOr(v)` |
+| `!T` / `try f()` | `Result<T, E>` / `f()?` |
+| `error.Oops` | a variant of your own `enum` |
+| `union(enum)` | a payload `enum` |
+| `switch (x) { 1 => a, else => b }` | `switch x { case 1 { } default { } }` |
+| `if (o) \|v\| { }` | `switch o { case Option.Some(v) { } case Option.None { } }` |
+| `for (list) \|x, i\|` | `for x, i in list { }` |
+| `for (0..n) \|i\|` | `for i in 0..n { }` |
+| `while (c) : (i += 1)` | `for local i = 0; i < n; i++ { }` |
+| `@as(i64, x)`, `@intCast(x)` | `x as i64` |
+| `[]const u8` | `str` |
+| `*T`, `[*]T` | `*T` |
+| `std.ArrayList(i32)` | `Vec<i32>` |
+| `std.StringHashMap(i32)` | `HashMap<String, i32>` |
+| `std.debug.print("{d}\n", .{x})` | `println("{}", x)` |
+| `std.fmt.allocPrint` | `format("{}", x)` |
+| `defer a.deinit();` | nothing: the value is dropped by itself |
+| `@import("m.zig")` | `from "m" import name` |
+| `fn f(comptime T: type, a: T) T` | `fn f<T>(a: T) -> T` |
+| `std.Thread.spawn(.{}, work, .{&d})` | `threadStart(work, &d as *void)` |
+| `test "name" { }` | `@test fn name()` |
+| `zig build test` | `xl test` |
+
+## Side by side
+
+Errors and `try`.
+
+```zig
+const ParseError = error{Empty};
+fn first(s: []const u8) ParseError!u8 {
+    if (s.len == 0) return error.Empty;
+    return s[0];
+}
+```
+
+```xlang
+from "std" import println, Result
+
+enum ParseError { Empty }
+
+fn first(text: str) -> Result<u8, ParseError> {
+    if text.len == 0 { return Result.Err(ParseError.Empty) }
+    return Result.Ok(text[0])
+}
+
+@entry fn main() -> i32 {
+    switch first("") {
+        case Result.Ok(c) { println("{}", c) }
+        case Result.Err(e) { println("empty") }
+    }
+    return 0
+}
+```
+
+```output
+empty
+```
+
+A list without passing an allocator.
+
+```zig
+var list = std.ArrayList(u32).init(allocator);
+defer list.deinit();
+try list.append(1);
+try list.append(2);
+```
+
+```xlang
+from "std" import println, Vec
+
+@entry fn main() -> i32 {
+    local list = Vec<u32>()
+    list.push(1)
+    list.push(2)
+    println("{}", list.length())
+    return 0
+}
+```
+
+```output
+2
+```
+
+A tagged union.
+
+```zig
+const Value = union(enum) { int: i64, text: []const u8 };
+switch (v) {
+    .int => |n| std.debug.print("{d}\n", .{n}),
+    .text => |t| std.debug.print("{s}\n", .{t}),
+}
+```
+
+```xlang
+from "std" import println
+
+enum Value { Int(i64), Text(str) }
+
+fn show(v: Value) {
+    switch v {
+        case Value.Int(n) { println("{}", n) }
+        case Value.Text(t) { println("{}", t) }
+    }
+}
+
+@entry fn main() -> i32 {
+    show(Value.Int(7))
+    show(Value.Text("seven"))
+    return 0
+}
+```
+
+```output
+7
+seven
+```
+
+A function that runs at build time.
+
+```zig
+fn square(x: u32) u32 { return x * x; }
+const table = comptime square(12);
+```
+
+```xlang
+from "std" import println
+
+fn square(x: u32) -> u32 { return x * x }
+const TABLE = square(12)
+
+@entry fn main() -> i32 {
+    println("{}", TABLE)
+    return 0
+}
+```
+
+```output
+144
+```
+
+## Mistakes you will make
+
+`const` for a variable that changes:
+
+```xlang fails
+@entry fn main() -> i32 {
+    const n = 0
+    n += 1
+    return n
+}
+```
+
+```xlang exit=1
+@entry fn main() -> i32 {
+    local n = 0
+    n += 1
+    return n
+}
+```
+
+`try` for an error, as in Zig:
+
+```xlang fails=E0002
+from "std" import Result
+
+fn one() -> Result<i32, str> { return Result.Ok(1) }
+
+fn two() -> Result<i32, str> {
+    local n = try one()
+    return Result.Ok(n)
+}
+
+@entry fn main() -> i32 { return 0 }
+```
+
+```xlang
+from "std" import Result
+
+fn one() -> Result<i32, str> { return Result.Ok(1) }
+
+fn two() -> Result<i32, str> {
+    local n = one()?
+    return Result.Ok(n)
+}
+
+@entry fn main() -> i32 { return two().unwrap() == 1 ? 0 : 1 }
+```
+
+A struct literal with dots:
+
+```xlang fails=E0002
+struct P { x: i32 }
+
+@entry fn main() -> i32 {
+    local p: P = .{ .x = 1 }
+    return p.x
+}
+```
+
+```xlang exit=1
+struct P { x: i32 }
+
+@entry fn main() -> i32 {
+    local p = P { x: 1 }
+    return p.x
+}
+```
+
+## What there is no equivalent for
+
+| Zig | Use instead |
+| --- | --- |
+| `comptime` blocks and type values | [constants](/language/constants/), [generics](/language/generics/), [attribute functions](/language/attribute-functions/) |
+| Explicit allocators | `register(alloc)` and `register(free)` [roles](/language/roles/) |
+| `errdefer` | a class with `drop`, or `defer` with a flag |
+| `orelse return` | a `switch`, or `?` in a function returning `Option` |
+| Saturating and checked operators | your own function; overflow wraps |
+| `build.zig` | [`xlang.toml`](/xl/manifest/) |
+
+## Related
+
+[Option, Result and `?`](/language/results/), [`defer`](/language/defer/), [Constants](/language/constants/), [Build for many targets](/compiler/targets/)

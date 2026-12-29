@@ -1,0 +1,68 @@
+---
+title: Count words
+description: Read a file, count each word in a map and print the most frequent ones.
+---
+
+```xlang
+from "std" import eprintln, files, fsReadAllString, fsWrite, HashMap, Option, println, String, Vec
+
+struct Count { word: String, n: i32 }
+
+/// More uses first, then by the word.
+fn order(a: *Count, b: *Count) -> i32 {
+    if a.n != b.n { return b.n - a.n }
+    return a.word.compare(&b.word)
+}
+
+fn count(text: *String) -> Vec<Count> {
+    local counts = HashMap<String, i32>()
+    for word in text.splitAsciiWhitespace() {
+        local key = word.toLowerAscii()
+        switch counts.get(key.clone()) {
+            case Option.Some(n) { *n += 1 }
+            case Option.None { counts.put(key, 1) }
+        }
+    }
+    local list = Vec<Count>()
+    for entry in counts { list.push(Count { word: entry.0.clone(), n: *entry.1 }) }
+    list.sortBy(order)
+    return list
+}
+
+@entry fn main() -> i32 {
+    if !fsWrite("words.txt", "the cat saw the dog\nThe dog ran\n") { return 1 }
+    local text = fsReadAllString("words.txt")
+    local removed = files.removeFile(&String("words.txt"))
+    if !removed { eprintln("words.txt stays") }
+
+    local list = count(&text)
+    for item, i in list {
+        if i == 3 { break }
+        println("{} {}", item.n, &item.word)
+    }
+    return 0
+}
+```
+
+```output
+3 the
+2 dog
+1 cat
+```
+
+## How it works
+
+- `fsReadAllString` gives an empty `String` when the file cannot be read; test `files.exists` first when that matters.
+- `splitAsciiWhitespace` cuts at spaces and line breaks.
+- `counts.get` returns the address of the number, so `*n += 1` changes it in the map.
+- A map has no order. The pairs go into a `Vec` and are sorted with `sortBy`.
+
+## Change it
+
+- Drop punctuation: keep only the bytes between `b'a'` and `b'z'` of each word.
+- Read the file name from the arguments: see [Command line tool](/guides/recipes/command-line-tool/).
+- Sorted by word only: use a `BTreeMap`, see [Maps and sets](/std/maps/).
+
+## Related
+
+[Files and folders](/std/files/), [Maps and sets](/std/maps/), [Lists](/std/lists/)

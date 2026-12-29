@@ -1,0 +1,81 @@
+---
+title: Callbacks
+description: Let other code react to events with interfaces that are stored in a list, and with closures that are passed to a function.
+---
+
+```xlang
+from "std" import println, String, Vec
+
+interface Listener { fn on(self, event: str) }
+
+class Logger {
+    seen: Vec<String>
+    fn init(self) { self.seen = Vec<String>() }
+}
+impl Listener for Logger {
+    fn on(self, event: str) { self.seen.push(String(event)) }
+}
+
+struct Printer { prefix: str }
+impl Listener for Printer {
+    fn on(self, event: str) { println("{}{}", self.prefix, event) }
+}
+
+/// Holds listeners it does not own: each one must live longer than the hub.
+struct Hub { listeners: Vec<Listener> }
+
+impl Hub {
+    fn add(self: *Hub, l: Listener) { self.listeners.push(l) }
+
+    fn emit(self: *Hub, event: str) {
+        for l in self.listeners { (*l).on(event) }
+    }
+}
+
+/// Calls `f` for each event that `keep` accepts. The closures are compiled into this copy.
+fn forEach<K: fn(str) -> bool, F: fn(str)>(events: []str, keep: K, f: F) {
+    for e in events {
+        if keep(*e) { f(*e) }
+    }
+}
+
+@entry fn main() -> i32 {
+    local logger = Logger()
+    local printer = Printer { prefix: "> " }
+    local hub = Hub { listeners: Vec<Listener>() }
+    hub.add(logger)
+    hub.add(printer)
+    hub.emit("start")
+    hub.emit("stop")
+    println("logged {}", logger.seen.length())
+
+    local events: [str; 3] = ["start", "tick", "stop"]
+    local count = 0
+    forEach(events[..], |e| e != "tick", |e| { count += 1 })
+    println("{}", count)
+    return 0
+}
+```
+
+```output
+> start
+> stop
+logged 2
+2
+```
+
+## How it works
+
+- A value of an interface type holds the address of the object and a table of functions. It does not own the object.
+- `hub.add(logger)` does not move `logger`.
+- A closure that captures variables has its own type. A function takes it with a type parameter, `<F: fn(str)>`.
+- A `fn(str)` field can hold only a function or a closure that captures nothing.
+
+## Change it
+
+- Listeners the hub owns: make them with `new`, keep the pointers and `delete` them at the end.
+- A fixed set of listeners: use an [enum](/language/enums/) and a `switch`.
+
+## Related
+
+[Interfaces](/language/interfaces/), [Closures](/language/closures/)

@@ -1,0 +1,73 @@
+---
+title: TCP server
+description: Accept connections, answer each one in a loop, and stop on a command.
+---
+
+The server upper-cases each line it receives and stops on `quit`. The program also starts a client, so that it runs to the end.
+
+```xlang
+from "std" import println, Result, String
+from "std/net" import ipv4, SocketAddr, TcpListener, TcpStream
+from "std/thread" import threadJoin, threadStart
+
+fn serve(arg: *void) {
+    local listener = arg as *TcpListener
+    local running = true
+    while running {
+        switch listener.accept() {
+            case Result.Ok(pair) {
+                local request = String()
+                local n = pair.0.read(&request, 100)
+                if request.equals("quit") { running = false }
+                local reply = request.toUpperAscii()
+                local sent = pair.0.writeAll(&reply)
+            }
+            case Result.Err(e) { running = false }
+        }
+    }
+}
+
+fn ask(at: SocketAddr, text: str) -> String {
+    local answer = String()
+    switch TcpStream.connectTimeout(at, 2000) {
+        case Result.Ok(stream) {
+            local sent = stream.writeAll(&String(text))
+            local n = stream.read(&answer, 100)
+        }
+        case Result.Err(e) { answer.append("no connection") }
+    }
+    return answer
+}
+
+@entry fn main() -> i32 {
+    local listener = TcpListener.bind(SocketAddr.of(ipv4(0x7F000001), 0)).unwrap()
+    local at = listener.localAddr().unwrap()
+    local server = threadStart(serve, &listener as *void)
+    println("{}", ask(at, "hello"))
+    println("{}", ask(at, "quit"))
+    threadJoin(server)
+    return 0
+}
+```
+
+```output
+HELLO
+QUIT
+```
+
+## How it works
+
+- `bind` with port 0 lets the system choose a free port; `localAddr` says which.
+- `accept` waits for a client. `pair.0` is the connection; it is closed when it is dropped.
+- `read` returns what has arrived, up to the limit. Real protocols read until a line end or a length.
+- The server ends its loop on `quit`, and `main` joins it.
+
+## Change it
+
+- A fixed port and no client: `ipv4(0)` and port `8080`, then run `serve` in `main`.
+- Many clients at once: start a thread for each connection, or use [fibers](/packages/async/).
+- Web requests: use the packages [HTTP](/packages/http/) or [Web](/packages/web/).
+
+## Related
+
+[Sockets](/std/network/), [Threads](/std/threads/)

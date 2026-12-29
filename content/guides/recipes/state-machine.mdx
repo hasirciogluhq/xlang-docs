@@ -1,0 +1,83 @@
+---
+title: State machine
+description: States and events as enums, one function that decides the next state, and switches that the compiler checks.
+---
+
+A door that can be closed, open or locked.
+
+```xlang
+from "std" import println
+
+enum State {
+    Closed
+    Open(u32)             // how often it was opened
+    Locked
+}
+
+enum Event { Push, Pull, Lock, Unlock }
+
+fn name(s: *State) -> str {
+    switch *s {
+        case State.Closed { return "closed" }
+        case State.Open(times) { return "open" }
+        case State.Locked { return "locked" }
+    }
+}
+
+/// The state after `event`. An event that does not fit leaves it as it is.
+fn step(s: State, event: Event, opened: *u32) -> State {
+    switch s {
+        case State.Closed {
+            if event == Event.Push {
+                *opened += 1
+                return State.Open(*opened)
+            }
+            return event == Event.Lock ? State.Locked : State.Closed
+        }
+        case State.Open(times) {
+            return event == Event.Pull ? State.Closed : State.Open(times)
+        }
+        case State.Locked {
+            return event == Event.Unlock ? State.Closed : State.Locked
+        }
+    }
+}
+
+@entry fn main() -> i32 {
+    local events: [Event; 7] = [Event.Push, Event.Pull, Event.Lock, Event.Push, Event.Unlock, Event.Push, Event.Lock]
+    local state = State.Closed
+    local opened: u32 = 0
+    for event in events {
+        state = step(state, *event, &opened)
+        println("{}", name(&state))
+    }
+    println("opened {} times", opened)
+    return 0
+}
+```
+
+```output
+open
+closed
+locked
+locked
+closed
+open
+open
+opened 2 times
+```
+
+## How it works
+
+- `Event` is a value enum, so `==` works on it. `State` has data, so it is read with `switch`.
+- A `switch` on an enum without `default` must name every variant (`E0750`). A new state is then found by the compiler in every `switch`.
+- `step` returns a new state and does not change the old one.
+
+## Change it
+
+- A state that owns a `String`: `case State.Open(name)` then takes it over; `switch *s` only looks.
+- A table of events from text: use a `switch` on a `str`.
+
+## Related
+
+[Enums](/language/enums/), [`switch`](/language/switch/)

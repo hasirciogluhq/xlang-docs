@@ -1,0 +1,63 @@
+---
+title: Log parser
+description: Take time, level and message out of log lines with a regular expression, and compute how long a span took.
+---
+
+```xlang
+from "std" import Option, println, regexCompile, String
+from "std/time" import parseRfc3339, unixSeconds
+
+/// Seconds since 1970, or -1 when the text is not an RFC 3339 time.
+fn seconds(text: *String) -> i64 {
+    local parsed = parseRfc3339(text.cstr(), text.length())
+    return parsed.ok ? unixSeconds(parsed.value) : -1
+}
+
+@entry fn main() -> i32 {
+    local log = String("2026-03-01T10:00:00Z INFO start\n2026-03-01T10:00:07Z WARN disk low\nnoise\n2026-03-01T10:01:30Z ERROR disk full\n")
+    local pattern = regexCompile(&String(r"^(\S+) (INFO|WARN|ERROR) (.*)$")).unwrap()
+
+    local first: i64 = -1
+    local last: i64 = -1
+    local errors = 0
+    for line in log.lines() {
+        switch pattern.captures(line) {                  // `line` is already a *String
+            case Option.Some(c) {
+                local time = c.text(line, 1)
+                local at = seconds(&time)
+                if first < 0 { first = at }
+                last = at
+                if c.text(line, 2).equals("ERROR") { errors += 1 }
+                println("{} | {}", c.text(line, 2), c.text(line, 3))
+            }
+            case Option.None { println("skipped: {}", line) }
+        }
+    }
+    println("{} error(s) in {} seconds", errors, last - first)
+    return 0
+}
+```
+
+```output
+INFO | start
+WARN | disk low
+skipped: noise
+ERROR | disk full
+1 error(s) in 90 seconds
+```
+
+## How it works
+
+- The pattern is compiled once, before the loop. Raw text `r"..."` keeps `\S` as it is.
+- `captures` gives the groups: 0 is the whole match, 1 the first pair of brackets.
+- `parseRfc3339` returns `ok` and `value`, the date; `unixSeconds` turns it into a number that can be subtracted.
+- `for line in` gives a pointer to each line, so `line` is passed as it is.
+
+## Change it
+
+- Read from a file or a pipe: use `stdin().readLine()`, see [Input and output](/std/input/).
+- Count by level: add into a `HashMap<String, i32>`.
+
+## Related
+
+[Regular expressions](/std/regex/), [Time and dates](/std/time/)

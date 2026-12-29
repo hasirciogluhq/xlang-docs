@@ -1,0 +1,250 @@
+---
+title: From TypeScript
+description: TypeScript and JavaScript forms and their xlang forms, programs side by side, typical mistakes and what has no equivalent.
+---
+
+The same: functions, closures, `interface`, generics with `<T>`, `for` loops, static types. Not the same: compiled to a native binary with no runtime, numbers have fixed sizes, no `null` or `undefined`, no exceptions, a `String` has one owner and moves, no object literals without a type, and no `async`.
+
+## Forms
+
+| You write in TypeScript | In xlang |
+| --- | --- |
+| `let x = 1;` `const y = 2;` | `local x = 1` and `local y = 2`; `const` is for build-time values |
+| `x: number` | `x: i32`, `i64`, `u32`, `usize`, `f64` |
+| `x: string` | `str` to read, `String` to own |
+| `boolean` | `bool` |
+| `function f(a: number): number` | `fn f(a: i32) -> i32` |
+| `const f = (x) => x + 1` | `local f = \|x: i32\| x + 1` |
+| `export function` | `export fn` |
+| `import { a } from "./m"` | `from "m" import a` |
+| `type P = { x: number }` | `struct P { x: i32 }` |
+| `{ x: 1 }` | `P { x: 1 }` |
+| `class C { constructor() }` | `class C { fn init(self) }` |
+| `function f<T>(a: T): T` | `fn f<T>(a: T) -> T` |
+| `new C()` | `C()` for a value, `new C()` for a heap pointer |
+| `interface I { f(): void }` | `interface I { fn f(self) }` plus `impl I for T` |
+| `"a" \| "b"` union | `enum E { A, B }` |
+| discriminated union | a payload `enum` |
+| `null`, `undefined`, `T?` | `Option<T>` |
+| `try`/`catch`/`throw` | `Result<T, E>` and `?` |
+| `switch (x) { case 1: break }` | `switch x { case 1 { } }` |
+| `for (const x of list)` | `for x in list { }` (`x` is a pointer) |
+| `for (let i = 0; i < n; i++)` | `for i in 0..n { }` |
+| `new Worker(...)` | `threadStart(work, &data as *void)` |
+| `list[i]` | `*list.get(i)` |
+| `list.length` | `list.length()` |
+| `new Map<string, number>()` | `HashMap<String, i32>()` |
+| `` `${a} ${b}` `` | `format("{} {}", a, b)` |
+| `console.log(x)` | `println("{}", x)` |
+| `await fetch(url)` | the package [Fetch](/packages/fetch/) |
+| `test("x", () => {})` | `@test fn x()` |
+| `bun run` / `tsc` | `xl run` / `xl build` |
+
+## Side by side
+
+Objects and template strings.
+
+```typescript
+type User = { name: string; age: number };
+const u: User = { name: "Ada", age: 36 };
+console.log(`${u.name} is ${u.age}`);
+```
+
+```xlang
+from "std" import println, String
+
+struct User { name: String, age: i32 }
+
+@entry fn main() -> i32 {
+    local u = User { name: String("Ada"), age: 36 }
+    println("{} is {}", &u.name, u.age)
+    return 0
+}
+```
+
+```output
+Ada is 36
+```
+
+Filter and sort.
+
+```typescript
+const big = [5, 1, 9].filter((n) => n > 2).sort((a, b) => a - b);
+console.log(big.join(" "));
+```
+
+```xlang
+from "std" import print, println, Vec
+
+@entry fn main() -> i32 {
+    local numbers = Vec<i32>()
+    for n in [5, 1, 9] { numbers.push(*n) }
+    numbers.retain(|n: *i32| *n > 2)
+    numbers.sort()
+    for n in numbers { print("{} ", *n) }
+    println("")
+    return 0
+}
+```
+
+```output
+5 9 
+```
+
+A value that may be missing.
+
+```typescript
+const ages = new Map([["ada", 36]]);
+console.log(ages.get("bob") ?? 0);
+```
+
+```xlang
+from "std" import HashMap, Option, println, String
+
+@entry fn main() -> i32 {
+    local ages = HashMap<String, i32>()
+    ages.put(String("ada"), 36)
+    local age = 0
+    switch ages.get(String("bob")) {
+        case Option.Some(value) { age = *value }
+        case Option.None { }
+    }
+    println("{}", age)
+    return 0
+}
+```
+
+```output
+0
+```
+
+A discriminated union.
+
+```typescript
+type Event = { kind: "key"; code: number } | { kind: "quit" };
+```
+
+```xlang
+from "std" import println
+
+enum Event { Key(u8), Quit }
+
+fn handle(e: Event) {
+    switch e {
+        case Event.Key(code) { println("key {}", code) }
+        case Event.Quit { println("quit") }
+    }
+}
+
+@entry fn main() -> i32 {
+    handle(Event.Key(65))
+    handle(Event.Quit)
+    return 0
+}
+```
+
+```output
+key 65
+quit
+```
+
+## Mistakes you will make
+
+`let`:
+
+```xlang fails=E0002
+@entry fn main() -> i32 {
+    let x = 1
+    return x
+}
+```
+
+```xlang exit=1
+@entry fn main() -> i32 {
+    local x = 1
+    return x
+}
+```
+
+Joining strings with `+`:
+
+```xlang fails=E0709
+from "std" import println
+
+@entry fn main() -> i32 {
+    local name = "Ada"
+    println("{}", "Hi " + name)
+    return 0
+}
+```
+
+```xlang
+from "std" import format, println
+
+@entry fn main() -> i32 {
+    local name = "Ada"
+    println("{}", format("Hi {}", name))
+    return 0
+}
+```
+
+```output
+Hi Ada
+```
+
+`null`:
+
+```xlang fails=E0706
+struct Node { v: i32 }
+
+@entry fn main() -> i32 {
+    local n: *Node = null
+    return 0
+}
+```
+
+```xlang
+struct Node { v: i32 }
+
+@entry fn main() -> i32 {
+    local n: *Node = nil
+    return n == nil ? 0 : 1
+}
+```
+
+Mixing `i32` and `usize`:
+
+```xlang fails
+from "std" import Vec
+
+@entry fn main() -> i32 {
+    local v = Vec<i32>()
+    local n: i32 = v.length()
+    return n
+}
+```
+
+```xlang
+from "std" import Vec
+
+@entry fn main() -> i32 {
+    local v = Vec<i32>()
+    local n = v.length() as i32
+    return n
+}
+```
+
+## What there is no equivalent for
+
+| TypeScript | Use instead |
+| --- | --- |
+| `any`, `unknown` | a payload `enum` or a generic |
+| Object spread, structural types | name the struct and its fields |
+| Promises, `async` | threads, or [fibers](/packages/async/) |
+| Optional chaining `a?.b` | a `switch` on an `Option` |
+| `JSON.parse` to an object | [`std` JSON functions](/std/json/) |
+| npm | [packages](/packages/) with `xl pkg install` |
+
+## Related
+
+[Strings](/language/strings/), [Closures](/language/closures/), [Ownership](/language/ownership/), [Maps and sets](/std/maps/)

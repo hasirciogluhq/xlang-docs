@@ -1,0 +1,269 @@
+---
+title: From C
+description: C forms and their xlang forms, programs side by side, typical mistakes and what has no equivalent.
+---
+
+The same: native machine code, structs, pointers, `&` and `*`, pointer arithmetic, fixed integer types, no garbage collector. Not the same: no header files and no preprocessor macros, `local` instead of a type in front, braces on every body, `switch` without fallthrough, classes with `drop`, generics, and errors as values.
+
+## Forms
+
+| You write in C | In xlang |
+| --- | --- |
+| `int x = 1;` | `local x = 1` |
+| `uint8_t b = 7;` | `local b: u8 = 7` |
+| `#define MAX 10` | `const MAX = 10` |
+| `static int hits;` at file scope | `global hits: i32 = 0` |
+| `int add(int a, int b)` | `fn add(a: i32, b: i32) -> i32` |
+| `void run(void)` | `fn run()` |
+| `int main(void)` | `@entry fn main() -> i32` |
+| `struct Point { int x, y; };` | `struct Point { x: i32, y: i32 }` |
+| `(struct Point){1, 2}` | `Point { x: 1, y: 2 }` |
+| `p->x` | `p.x` |
+| `char *` | `str` (read), `String` (own), `*u8` (raw) |
+| `'a'` | `b'a'` |
+| `NULL` | `nil` |
+| `int a[3] = {1, 2, 3};` | `local a: [i32; 3] = [1, 2, 3]` |
+| array and length as two parameters | `list: []i32`, a slice |
+| `for (int i = 0; i < n; i++)` | `for i in 0..n { }` |
+| `for (;;)` | `while true { }` |
+| `switch` with `case 1: ... break;` | `case 1 { }` |
+| `(long)x` | `x as i64` |
+| `malloc(sizeof(T))`, `free(p)` | `new T { }`, `delete p` |
+| a hand-written hash table | `HashMap<String, i32>()` |
+| `void *` for any type | `fn f<T>(a: T) -> T` |
+| callback with a `void *ctx` | a closure, `\|x\| x + k` |
+| `assert` in a test program | `@test fn name()` with `assert!` |
+| `enum Color { RED };` then `RED` | `enum Color { Red }` then `Color.Red` |
+| `printf("%d\n", x)` | `println("{}", x)` |
+| `#include "a.h"` | `from "a" import name` |
+| function pointer `int (*f)(int)` | `f: fn(i32) -> i32` |
+| `pthread_create` | `threadStart(work, &data as *void)` |
+| `cc main.c -o main` | `xl build main.xl -o main` |
+
+## Side by side
+
+A struct and a pointer to it.
+
+```c
+#include <stdio.h>
+
+typedef struct { int hits; } Counter;
+
+static void bump(Counter *c) { c->hits++; }
+
+int main(void) {
+    Counter c = {0};
+    bump(&c);
+    bump(&c);
+    printf("%d\n", c.hits);
+    return 0;
+}
+```
+
+```xlang
+from "std" import println
+
+struct Counter { hits: i32 }
+
+fn bump(c: *Counter) { c.hits++ }
+
+@entry fn main() -> i32 {
+    local c = Counter { hits: 0 }
+    bump(&c)
+    bump(&c)
+    println("{}", c.hits)
+    return 0
+}
+```
+
+```output
+2
+```
+
+A buffer that grows. `Vec` owns the memory, so there is no `free`.
+
+```c
+int *a = NULL;
+size_t n = 0, cap = 0;
+for (int i = 0; i < 5; i++) {
+    if (n == cap) { cap = cap ? cap * 2 : 4; a = realloc(a, cap * sizeof *a); }
+    a[n++] = i * i;
+}
+int sum = 0;
+for (size_t i = 0; i < n; i++) sum += a[i];
+printf("%d\n", sum);
+free(a);
+```
+
+```xlang
+from "std" import println, Vec
+
+@entry fn main() -> i32 {
+    local a = Vec<i32>()
+    for i in 0..5 { a.push(i * i) }
+    local sum = 0
+    for x in a { sum += *x }
+    println("{}", sum)
+    return 0
+}
+```
+
+```output
+30
+```
+
+An error code with `goto cleanup`. In xlang the failure is a value and cleanup happens by itself.
+
+```c
+int parse(const char *s, int *out) {
+    char *end;
+    long v = strtol(s, &end, 10);
+    if (*end != '\0' || end == s) return -1;
+    *out = (int)v;
+    return 0;
+}
+```
+
+```xlang
+from "std" import println, Result, String, toI64
+
+fn parse(text: str) -> Result<i64, str> {
+    local value: i64 = 0
+    if !toI64(&String(text), &value) { return Result.Err("not a number") }
+    return Result.Ok(value)
+}
+
+@entry fn main() -> i32 {
+    for input in ["42", "4x"] {
+        switch parse(*input) {
+            case Result.Ok(n) { println("{}", n) }
+            case Result.Err(why) { println("{}", why) }
+        }
+    }
+    return 0
+}
+```
+
+```output
+42
+not a number
+```
+
+A resource that must be closed.
+
+```c
+FILE *f = fopen("note.txt", "w");
+if (!f) return 1;
+fputs("hi\n", f);
+fclose(f);
+```
+
+```xlang
+from "std" import println, fsReadAllString, fsWrite, files, String
+
+@entry fn main() -> i32 {
+    if !fsWrite("note.txt", "hi\n") { return 1 }
+    local text = fsReadAllString("note.txt")
+    println("{}", text.trim())
+    local ok = files.removeFile(&String("note.txt"))
+    return ok ? 0 : 1
+}
+```
+
+```output
+hi
+```
+
+## Mistakes you will make
+
+A type in front of the name:
+
+```xlang fails=E0002
+@entry fn main() -> i32 {
+    int x = 1
+    return x
+}
+```
+
+```xlang exit=1
+@entry fn main() -> i32 {
+    local x: i32 = 1
+    return x
+}
+```
+
+`->` to reach a field through a pointer:
+
+```xlang fails=E0002
+struct P { x: i32 }
+
+fn read(p: *P) -> i32 { return p->x }
+
+@entry fn main() -> i32 {
+    local p = P { x: 1 }
+    return read(&p)
+}
+```
+
+```xlang exit=1
+struct P { x: i32 }
+
+fn read(p: *P) -> i32 { return p.x }
+
+@entry fn main() -> i32 {
+    local p = P { x: 1 }
+    return read(&p)
+}
+```
+
+A character written as `'a'`:
+
+```xlang fails
+@entry fn main() -> i32 {
+    local c: u8 = 'a'
+    return c as i32
+}
+```
+
+```xlang exit=97
+@entry fn main() -> i32 {
+    local c: u8 = b'a'
+    return c as i32
+}
+```
+
+A variant without the enum name, as with a C `enum`:
+
+```xlang fails=E0706
+enum Color { Red, Green }
+
+@entry fn main() -> i32 {
+    local c = Red
+    return 0
+}
+```
+
+```xlang
+enum Color { Red, Green }
+
+@entry fn main() -> i32 {
+    local c = Color.Red
+    return c == Color.Red ? 0 : 1
+}
+```
+
+## What there is no equivalent for
+
+| C | Use instead |
+| --- | --- |
+| Header files, forward declarations | `export` and `from "file" import name` |
+| Preprocessor macros | `const`, a [`macro`](/language/macros/), [`#if`](/language/conditional/) |
+| `goto` | `defer`, `drop`, a labeled `break` |
+| `union` | a payload [`enum`](/language/enums/) |
+| Variable-length arrays | `Vec` |
+| `errno` | `Result` |
+| Linking a C library | [`@library` declarations](/language/external-code/); see also [Calling C](/guides/c/) |
+
+## Related
+
+[Pointers and memory](/language/pointers/), [Classes](/language/classes/), [External code](/language/external-code/), [From C++](/guides/from/cpp/)

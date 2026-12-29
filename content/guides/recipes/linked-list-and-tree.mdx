@@ -1,0 +1,87 @@
+---
+title: Linked list and tree
+description: A list and a search tree of nodes on the heap that are freed by Box, without delete.
+---
+
+```xlang
+from "std" import Box, print, println
+
+class Node {
+    value: i32
+    next: Box<Node>
+    fn init(self, value: i32) { self.value = value }
+}
+
+class List {
+    head: Box<Node>
+
+    fn push(self, value: i32) {
+        local node = Node(value)
+        if !self.head.isEmpty() { node.next.set(self.head.take()) }
+        self.head.set(node)
+    }
+
+    fn show(self) {
+        local at = &self.head
+        while !at.isEmpty() {
+            print("{} ", at.get().value)
+            at = &at.get().next
+        }
+        println("")
+    }
+}
+
+class Tree {
+    value: i32
+    left: Box<Tree>
+    right: Box<Tree>
+
+    fn init(self, value: i32) { self.value = value }
+
+    fn insert(self, value: i32) {
+        local side = value < self.value ? &self.left : &self.right
+        if side.isEmpty() { side.set(Tree(value)) }
+        else { side.get().insert(value) }
+    }
+
+    /// Smallest first.
+    fn show(self) {
+        if !self.left.isEmpty() { self.left.get().show() }
+        print("{} ", self.value)
+        if !self.right.isEmpty() { self.right.get().show() }
+    }
+}
+
+@entry fn main() -> i32 {
+    local list = List()
+    for i in 1..=3 { list.push(i) }
+    list.show()
+
+    local root = Tree(50)
+    for n in [30, 70, 20, 40] { root.insert(*n) }
+    root.show()
+    println("")
+    return 0
+}
+```
+
+```output
+3 2 1 
+20 30 40 50 70 
+```
+
+## How it works
+
+- A `Box<T>` owns one value on the heap. An empty one holds nothing: `isEmpty()`.
+- `set` puts a value in, `get` gives its address, `take` moves it out and leaves the box empty.
+- Dropping `list` or `root` drops every node below it. There is no `delete`.
+- A type cannot hold itself by value, so the children are boxes.
+
+## Change it
+
+- For an ordinary list use a `Vec`, for a sorted map a `BTreeMap`: see [Lists](/std/lists/) and [Maps and sets](/std/maps/).
+- Very long lists: drop them in a loop with `take`, because each node drops the next one inside its own drop.
+
+## Related
+
+[Box, Rc, Arc](/std/sharing/), [Pointers and memory](/language/pointers/)

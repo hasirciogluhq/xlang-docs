@@ -1,0 +1,123 @@
+---
+title: Calculator
+description: A tokenizer and a recursive parser that computes expressions with + - * / and brackets.
+---
+
+```xlang
+from "std" import println, Result, String, Vec
+
+enum Token { Number(i64), Operator(u8) }
+
+fn tokens(text: str) -> Result<Vec<Token>, str> {
+    local out = Vec<Token>()
+    local i: usize = 0
+    while i < text.len {
+        local c = text[i]
+        if c == b' ' { i++ }
+        else if c >= b'0' && c <= b'9' {
+            local n: i64 = 0
+            while i < text.len && text[i] >= b'0' && text[i] <= b'9' {
+                n = n * 10 + (text[i] - b'0') as i64
+                i++
+            }
+            out.push(Token.Number(n))
+        } else if c == b'+' || c == b'-' || c == b'*' || c == b'/' || c == b'(' || c == b')' {
+            out.push(Token.Operator(c))
+            i++
+        } else { return Result.Err("unknown character") }
+    }
+    return Result.Ok(out)
+}
+
+struct Parser { list: Vec<Token>, at: usize }
+
+impl Parser {
+    fn next(self: *Parser) -> u8 {
+        if self.at >= self.list.length() { return 0 }
+        switch *self.list.get(self.at) {
+            case Token.Operator(c) { return c }
+            case Token.Number(n) { return b'0' }
+        }
+    }
+
+    /// sum := product { (+|-) product }
+    fn sum(self: *Parser) -> Result<i64, str> {
+        local value = self.product()?
+        while self.next() == b'+' || self.next() == b'-' {
+            local op = self.next()
+            self.at++
+            local right = self.product()?
+            value = op == b'+' ? value + right : value - right
+        }
+        return Result.Ok(value)
+    }
+
+    fn product(self: *Parser) -> Result<i64, str> {
+        local value = self.atom()?
+        while self.next() == b'*' || self.next() == b'/' {
+            local op = self.next()
+            self.at++
+            local right = self.atom()?
+            if op == b'/' && right == 0 { return Result.Err("division by zero") }
+            value = op == b'*' ? value * right : value / right
+        }
+        return Result.Ok(value)
+    }
+
+    fn atom(self: *Parser) -> Result<i64, str> {
+        if self.at >= self.list.length() { return Result.Err("unexpected end") }
+        local at = self.at
+        self.at++
+        switch *self.list.get(at) {
+            case Token.Number(n) { return Result.Ok(n) }
+            case Token.Operator(c) {
+                if c != b'(' { return Result.Err("a number was expected") }
+                local value = self.sum()?
+                if self.next() != b')' { return Result.Err("missing )") }
+                self.at++
+                return Result.Ok(value)
+            }
+        }
+    }
+}
+
+fn evaluate(text: str) -> Result<i64, str> {
+    local parser = Parser { list: tokens(text)?, at: 0 }
+    local value = parser.sum()?
+    if parser.at != parser.list.length() { return Result.Err("text left over") }
+    return Result.Ok(value)
+}
+
+@entry fn main() -> i32 {
+    for input in ["2 + 3 * 4", "(2 + 3) * 4", "10 / (5 - 5)", "1 +"] {
+        switch evaluate(*input) {
+            case Result.Ok(v) { println("{} = {}", *input, v) }
+            case Result.Err(why) { println("{}: {}", *input, why) }
+        }
+    }
+    return 0
+}
+```
+
+```output
+2 + 3 * 4 = 14
+(2 + 3) * 4 = 20
+10 / (5 - 5): division by zero
+1 +: unexpected end
+```
+
+## How it works
+
+- `tokens` turns text into numbers and operators.
+- `sum` calls `product`, which calls `atom`. That order makes `*` bind before `+`.
+- `?` passes an error up through all levels.
+- The whole input must be used, or the text is wrong.
+
+## Change it
+
+- A power operator: a level between `product` and `atom`.
+- Fractions: use `f64` in place of `i64`.
+
+## Related
+
+[Option, Result and `?`](/language/results/), [Enums](/language/enums/)

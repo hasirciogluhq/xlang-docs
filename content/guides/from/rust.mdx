@@ -1,0 +1,265 @@
+---
+title: From Rust
+description: Rust forms and their xlang forms, programs side by side, typical mistakes and what has no equivalent.
+---
+
+The same: owned values that move and are dropped once, `Vec`, `String`, `Option`, `Result`, `?`, enums with data, generics, traits (here `interface`). Not the same: no borrow checker and no lifetimes, one pointer type `*T`, no `match` expression, no `let`, no expression blocks, no macros with `!` for printing, and `self` is always written as a pointer outside a class.
+
+## Forms
+
+| You write in Rust | In xlang |
+| --- | --- |
+| `let x = 1;` `let mut x = 1;` | `local x = 1` |
+| `const N: usize = 3;` | `const N: usize = 3` |
+| `fn f(a: i32) -> i32 { a + 1 }` | `fn f(a: i32) -> i32 { return a + 1 }` |
+| `fn main()` | `@entry fn main() -> i32` |
+| `pub fn` | `export fn` |
+| `struct P { x: i32 }` | `struct P { x: i32 }` |
+| `impl P { fn f(&self) }` | `impl P { fn f(self: *P) }` |
+| `enum S { Dot, Line(i32) }` | `enum S { Dot, Line(i32) }` |
+| `S::Line(3)` | `S.Line(3)` |
+| `match x { 1 => a, _ => b }` | `switch x { case 1 { } default { } }` |
+| `Some(x)` `None` `Ok(x)` `Err(e)` | `Option.Some(x)` `Option.None` `Result.Ok(x)` `Result.Err(e)` |
+| `thread::spawn(f)` | `threadStart(work, &data as *void)` |
+| `if let Some(x) = o { }` | `switch o { case Option.Some(x) { } case Option.None { } }` |
+| `trait T` / `impl T for P` | `interface T` / `impl T for P` |
+| `dyn T` | the interface name as the type |
+| `<T: A + B>` | `<T: A + B>` |
+| `&T`, `&mut T` | `*T` |
+| `&str`, `String` | `str`, `String` |
+| `Vec::new()`, `vec![1]` | `Vec<i32>()`, then `push` |
+| `v[0]` | `*v.get(0)` |
+| `v.len()` | `v.length()` |
+| `HashMap::new()` | `HashMap<String, i32>()` |
+| `format!("{x}")` | `format("{}", x)` |
+| `println!("{}", x)` | `println("{}", x)` |
+| `for x in &v` | `for x in v`, `x` is `*T` |
+| `\|x\| x + 1` | `\|x\| x + 1` |
+| `mod a; use a::b;` | `from "a" import b` |
+| `#[derive(Clone)]` | `@derive(clone)`, from `"std/derive"` |
+| `#[test] fn t()` | `@test fn t()` |
+| `cargo build --release` | `xl build -O3` |
+
+## Side by side
+
+An enum with data and a match.
+
+```rust
+enum Shape { Dot, Rect(i32, i32) }
+
+fn area(s: &Shape) -> i32 {
+    match s { Shape::Dot => 0, Shape::Rect(w, h) => w * h }
+}
+
+fn main() { println!("{}", area(&Shape::Rect(2, 3))); }
+```
+
+```xlang
+from "std" import println
+
+enum Shape { Dot, Rect(i32, i32) }
+
+fn area(s: *Shape) -> i32 {
+    switch *s {
+        case Shape.Dot { return 0 }
+        case Shape.Rect(w, h) { return w * h }
+    }
+}
+
+@entry fn main() -> i32 {
+    local shape = Shape.Rect(2, 3)
+    println("{}", area(&shape))
+    return 0
+}
+```
+
+```output
+6
+```
+
+Errors with `?`.
+
+```rust
+fn half(n: i32) -> Result<i32, String> {
+    if n % 2 != 0 { return Err("odd".into()); }
+    Ok(n / 2)
+}
+fn quarter(n: i32) -> Result<i32, String> { half(half(n)?) }
+```
+
+```xlang
+from "std" import println, Result, String
+
+fn half(n: i32) -> Result<i32, String> {
+    if n % 2 != 0 { return Result.Err(String("odd")) }
+    return Result.Ok(n / 2)
+}
+
+fn quarter(n: i32) -> Result<i32, String> {
+    local h = half(n)?
+    return half(h)
+}
+
+@entry fn main() -> i32 {
+    switch quarter(12) {
+        case Result.Ok(n) { println("{}", n) }
+        case Result.Err(why) { println("{}", &why) }
+    }
+    switch quarter(6) {
+        case Result.Ok(n) { println("{}", n) }
+        case Result.Err(why) { println("{}", &why) }
+    }
+    return 0
+}
+```
+
+```output
+3
+odd
+```
+
+A trait as a parameter.
+
+```rust
+trait Area { fn area(&self) -> i32; }
+struct Square(i32);
+impl Area for Square { fn area(&self) -> i32 { self.0 * self.0 } }
+fn show(a: &dyn Area) { println!("{}", a.area()); }
+```
+
+```xlang
+from "std" import println
+
+interface Area { fn area(self) -> i32 }
+struct Square { side: i32 }
+impl Area for Square { fn area(self) -> i32 { return self.side * self.side } }
+
+fn show(a: Area) { println("{}", a.area()) }
+
+@entry fn main() -> i32 {
+    local s = Square { side: 3 }
+    show(s)
+    return 0
+}
+```
+
+```output
+9
+```
+
+Borrowing a list to read, lending it to change.
+
+```rust
+fn sum(v: &[i32]) -> i32 { v.iter().sum() }
+fn grow(v: &mut Vec<i32>) { v.push(4); }
+```
+
+```xlang
+from "std" import println, Vec
+
+fn sum(v: []i32) -> i32 {
+    local total = 0
+    for x in v { total += *x }
+    return total
+}
+
+fn grow(v: *Vec<i32>) { v.push(4) }
+
+@entry fn main() -> i32 {
+    local v = Vec<i32>()
+    v.push(1)
+    grow(&v)
+    println("{}", sum(v.asSlice()))
+    return 0
+}
+```
+
+```output
+5
+```
+
+## Mistakes you will make
+
+`let`:
+
+```xlang fails=E0002
+@entry fn main() -> i32 {
+    let x = 1
+    return x
+}
+```
+
+```xlang exit=1
+@entry fn main() -> i32 {
+    local x = 1
+    return x
+}
+```
+
+The last expression as the result:
+
+```xlang fails=E0764
+fn double(x: i32) -> i32 { x * 2 }
+
+@entry fn main() -> i32 { return double(1) }
+```
+
+```xlang exit=2
+fn double(x: i32) -> i32 { return x * 2 }
+
+@entry fn main() -> i32 { return double(1) }
+```
+
+A variant without its enum, as with `use Shape::*`:
+
+```xlang fails=E0706
+from "std" import Option
+
+@entry fn main() -> i32 {
+    local x: Option<i32> = Some(1)
+    return 0
+}
+```
+
+```xlang exit=1
+from "std" import Option
+
+@entry fn main() -> i32 {
+    local x: Option<i32> = Option.Some(1)
+    return x.unwrap()
+}
+```
+
+A `match` expression:
+
+```xlang fails=E0002
+@entry fn main() -> i32 {
+    local n = 1
+    local s = match n { 1 => 0, _ => 2 }
+    return s
+}
+```
+
+```xlang
+@entry fn main() -> i32 {
+    local n = 1
+    local s = n == 1 ? 0 : 2
+    return s
+}
+```
+
+## What there is no equivalent for
+
+| Rust | Use instead |
+| --- | --- |
+| Lifetimes, borrow checker | keep the owner alive; `clone()` when in doubt |
+| `Box<dyn Trait>` | `new T()` as a `*T` and delete it, or an [enum](/language/enums/) |
+| Trait default methods | a free function that takes the interface |
+| Iterator adapters `map().filter()` | a `for` loop, `retain`, `sortBy` |
+| `async`/`await` | threads, or [fibers](/packages/async/) |
+| `unsafe` | none: pointers are always usable, and nothing checks them |
+| Macros `macro_rules!` | [`macro`](/language/macros/) |
+
+## Related
+
+[Ownership](/language/ownership/), [Option, Result and `?`](/language/results/), [Interfaces](/language/interfaces/), [Calling Rust](/guides/rust/)

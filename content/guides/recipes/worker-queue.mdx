@@ -1,0 +1,86 @@
+---
+title: Worker queue
+description: A queue with a Mutex and a Cond that several worker threads take jobs from.
+---
+
+```xlang
+from "std" import Deque, println, Vec
+from "std/thread" import Cond, condBroadcast, condSignal, condWait, Mutex, mutexLock, mutexUnlock, Thread, threadJoin, threadStart
+
+class Queue {
+    lock: Mutex
+    ready: Cond
+    jobs: Deque<i64>
+    closed: bool
+    total: i64
+
+    fn push(self, job: i64) {
+        mutexLock(&self.lock)
+        self.jobs.pushBack(job)
+        mutexUnlock(&self.lock)
+        condSignal(&self.ready)
+    }
+
+    /// No more jobs come: every worker that waits wakes up.
+    fn close(self) {
+        mutexLock(&self.lock)
+        self.closed = true
+        mutexUnlock(&self.lock)
+        condBroadcast(&self.ready)
+    }
+
+    /// The next job in `job`; false when the queue is empty and closed.
+    fn take(self, job: *i64) -> bool {
+        mutexLock(&self.lock)
+        defer mutexUnlock(&self.lock)
+        while self.jobs.isEmpty() && !self.closed { condWait(&self.ready, &self.lock) }
+        if self.jobs.isEmpty() { return false }
+        *job = self.jobs.popFront().unwrap()
+        return true
+    }
+
+    fn add(self, result: i64) {
+        mutexLock(&self.lock)
+        defer mutexUnlock(&self.lock)
+        self.total += result
+    }
+}
+
+fn worker(arg: *void) {
+    local queue = arg as *Queue
+    local job: i64 = 0
+    while queue.take(&job) { queue.add(job * job) }
+}
+
+@entry fn main() -> i32 {
+    local queue = Queue()
+    local threads = Vec<Thread>()
+    for _ in 0..3 { threads.push(threadStart(worker, &queue as *void)) }
+    for i in 1..=100 { queue.push(i as i64) }
+    queue.close()
+    for t in threads { threadJoin(*t) }
+    println("{}", queue.total)
+    return 0
+}
+```
+
+```output
+338350
+```
+
+## How it works
+
+- `lock` guards `jobs`, `closed` and `total`. A `Mutex` and a `Cond` that are zero are ready to use.
+- `condWait` releases the lock while it sleeps and takes it again. It stands in a `while`, because a thread can wake without a reason.
+- `close` uses `condBroadcast` so that every worker sees the end.
+- The queue lives in `main`, which joins all threads before it returns.
+
+## Change it
+
+- Jobs that own memory: `Deque<String>`; `popFront` moves the value to the worker.
+- A limit on the queue: a second `Cond` that `push` waits on while it is full.
+- Thousands of tasks that mostly wait: use [fibers](/packages/async/).
+
+## Related
+
+[Threads](/std/threads/), [Lists](/std/lists/), [`defer`](/language/defer/)

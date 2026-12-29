@@ -1,0 +1,59 @@
+---
+title: Parse CSV
+description: Read a CSV file with quoted fields and add up one column.
+---
+
+```xlang
+from "std" import eprintln, files, fsReadAllString, fsWrite, println, String, toI64, Vec
+from "std/encoding" import csvRecord
+
+/// Adds the column `column` of every row after the header. Rows that are too short or not numbers are reported.
+fn total(text: *String, column: usize) -> i64 {
+    local sum: i64 = 0
+    local pos: usize = 0
+    local row = 0
+    while pos < text.length() {
+        local fields: Vec<String> = csvRecord(text.cstr(), text.length(), &pos)
+        row += 1
+        if row == 1 { continue }                       // the header
+        local value: i64 = 0
+        if fields.length() <= column || !toI64(fields.get(column), &value) {
+            eprintln("row {}: no number", row)
+            continue
+        }
+        println("{}: {}", fields.get(0), value)
+        sum += value
+    }
+    return sum
+}
+
+@entry fn main() -> i32 {
+    local data = "name,note,cents\ntea,\"green, loose\",450\ncoffee,\"say \"\"hi\"\"\",900\nbad,x,oops\n"
+    if !fsWrite("shop.csv", data) { return 1 }
+    local text = fsReadAllString("shop.csv")
+    println("total {}", total(&text, 2))
+    return files.removeFile(&String("shop.csv")) ? 0 : 1
+}
+```
+
+```output
+tea: 450
+coffee: 900
+total 1350
+```
+
+## How it works
+
+- `csvRecord` reads one record from position `pos` and moves `pos` past its line break.
+- A quoted field may hold commas and line breaks; two quotes inside stand for one.
+- It returns the fields as a `Vec<String>`. A short row has fewer fields, so test `length()`.
+- The bad row goes to standard error, which is not part of the output shown.
+
+## Change it
+
+- Another separator: split with `line.split(";")` when fields have no quotes.
+- Group by a column: add into a `HashMap<String, i64>`, see [Count words](/guides/recipes/count-words/).
+
+## Related
+
+[Working with text](/std/text/), [reference](/std/reference/encoding/)

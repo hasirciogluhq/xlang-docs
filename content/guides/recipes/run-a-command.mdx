@@ -1,0 +1,57 @@
+---
+title: Run a command
+description: Start another program, collect what it prints and check its exit status.
+---
+
+The program runs `git --version`, which is on most developer machines.
+
+```xlang
+from "std" import eprintln, Option, println, Result, String
+from "std/os/process" import Command
+
+/// The output of the program, or why there is none.
+fn capture(program: str, arg: str) -> Result<String, str> {
+    local cmd = Command(String(program))
+    cmd.arg(String(arg))                 // one argument, no shell reads it
+    switch cmd.output() {
+        case Option.Some(e) { return Result.Err("cannot start it") }
+        case Option.None { }
+    }
+    if !cmd.status.success { return Result.Err("it failed") }
+    return Result.Ok(cmd.outText.clone())
+}
+
+@entry fn main() -> i32 {
+    switch capture("git", "--version") {
+        case Result.Ok(text) { println("{}", text.startsWith("git version")) }
+        case Result.Err(why) { eprintln("{}", why) }
+    }
+    switch capture("no-such-program-xyz", "-v") {
+        case Result.Ok(text) { println("{}", &text) }
+        case Result.Err(why) { println("{}", why) }
+    }
+    return 0
+}
+```
+
+```output
+true
+cannot start it
+```
+
+## How it works
+
+- `Command` takes the program. A name without a path separator is looked up in `PATH`.
+- `output()` waits for the end and fills `outText` and `errText`. It returns `Option.None` when the start worked.
+- `cmd.status` has `code`, `signal` and `success`.
+- Each `arg` reaches the program as it is, so text from outside cannot add commands.
+
+## Change it
+
+- Show the output as it comes: use `run()` in place of `output()`.
+- Another folder or variable: `cmd.cwd(String("/tmp"))`, `cmd.env(String("LANG"), String("C"))`.
+- Feed input or run in the background: see [Processes](/std/processes/).
+
+## Related
+
+[Processes](/std/processes/), [Environment variables](/std/environment/)

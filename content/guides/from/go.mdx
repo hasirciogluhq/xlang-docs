@@ -1,0 +1,274 @@
+---
+title: From Go
+description: Go forms and their xlang forms, programs side by side, typical mistakes and what has no equivalent.
+---
+
+The same: the plain syntax, no semicolons, slices, interfaces as values, `defer`, fast compilation to one native binary. Not the same: no garbage collector (a value has one owner and `String` and `Vec` move), no `:=`, errors are `Result` with `?`, interfaces are implemented with an explicit `impl`, threads instead of goroutines, and no channels in the language.
+
+## Forms
+
+| You write in Go | In xlang |
+| --- | --- |
+| `x := 1` | `local x = 1` |
+| `func(x int) int { return x + k }` | `\|x\| x + k` |
+| `const N = 3` | `const N = 3` |
+| `func f(a int) int` | `fn f(a: i32) -> i32` |
+| `func main()` | `@entry fn main() -> i32` |
+| `Name` with a capital is public | `export fn name` |
+| `type P struct { X int }` | `struct P { x: i32 }` |
+| `func (p *P) F()` | `impl P { fn f(self: *P) }` |
+| `interface { Area() int }` | `interface Area { fn area(self) -> i32 }` |
+| implicit implementation | `impl Area for P { }` |
+| `for i := 0; i < n; i++` | `for i in 0..n { }` |
+| `for i, x := range list` | `for x, i in list { }` |
+| `func f[T any](a T) T` | `fn f<T>(a: T) -> T` |
+| `switch x { case 1: }` | `switch x { case 1 { } }` |
+| `[]int{1, 2}` | `local a: [i32; 2] = [1, 2]`, or `Vec<i32>()` |
+| `append(s, x)` | `v.push(x)` |
+| `len(s)` | `s.len`, `v.length()` |
+| `map[string]int{}` | `HashMap<String, i32>()` |
+| `v, ok := m[k]` | `switch m.get(k) { case Option.Some(v) { } case Option.None { } }` |
+| `fmt.Println(x)` | `println("{}", x)` |
+| `fmt.Sprintf("%d", x)` | `format("{}", x)` |
+| `if err != nil { return err }` | `value()?` |
+| `panic` / `recover` | `panic` / `try { } catch msg { }` |
+| `defer f()` | `defer f()` |
+| `go f()` | `threadStart(f, &data as *void)` |
+| `sync.Mutex` | `Mutex` with `mutexLock` |
+| `import "strings"` | `from "std" import split` |
+| `func TestX(t *testing.T)` | `@test fn x()` |
+| `go build` / `go test` | `xl build` / `xl test` |
+
+## Side by side
+
+Errors.
+
+```go
+func half(n int) (int, error) {
+    if n%2 != 0 {
+        return 0, errors.New("odd")
+    }
+    return n / 2, nil
+}
+```
+
+```xlang
+from "std" import println, Result
+
+fn half(n: i32) -> Result<i32, str> {
+    if n % 2 != 0 { return Result.Err("odd") }
+    return Result.Ok(n / 2)
+}
+
+@entry fn main() -> i32 {
+    switch half(3) {
+        case Result.Ok(n) { println("{}", n) }
+        case Result.Err(why) { println("error: {}", why) }
+    }
+    return 0
+}
+```
+
+```output
+error: odd
+```
+
+Interfaces.
+
+```go
+type Area interface{ Area() int }
+type Square struct{ side int }
+func (s Square) Area() int { return s.side * s.side }
+func show(a Area) { fmt.Println(a.Area()) }
+```
+
+```xlang
+from "std" import println
+
+interface Area { fn area(self) -> i32 }
+struct Square { side: i32 }
+impl Area for Square { fn area(self) -> i32 { return self.side * self.side } }
+
+fn show(a: Area) { println("{}", a.area()) }
+
+@entry fn main() -> i32 {
+    local s = Square { side: 3 }
+    show(s)
+    return 0
+}
+```
+
+```output
+9
+```
+
+Goroutines and `WaitGroup`.
+
+```go
+var wg sync.WaitGroup
+sum := make([]int, 2)
+for i := range sum {
+    wg.Add(1)
+    go func() { defer wg.Done(); sum[i] = i + 1 }()
+}
+wg.Wait()
+fmt.Println(sum[0] + sum[1])
+```
+
+```xlang
+from "std" import println
+from "std/thread" import threadJoin, threadStart
+
+struct Job { n: i32, out: i32 }
+
+fn work(arg: *void) {
+    local job = arg as *Job
+    job.out = job.n + 1
+}
+
+@entry fn main() -> i32 {
+    local a = Job { n: 0, out: 0 }
+    local b = Job { n: 1, out: 0 }
+    local one = threadStart(work, &a as *void)
+    local two = threadStart(work, &b as *void)
+    threadJoin(one)
+    threadJoin(two)
+    println("{}", a.out + b.out)
+    return 0
+}
+```
+
+```output
+3
+```
+
+Maps and ranging.
+
+```go
+m := map[string]int{"a": 1}
+m["a"]++
+fmt.Println(m["a"])
+```
+
+```xlang
+from "std" import HashMap, println, String
+
+@entry fn main() -> i32 {
+    local m = HashMap<String, i32>()
+    m.put(String("a"), 1)
+    *m.get(String("a")).unwrap() += 1
+    for entry in m { println("{} {}", entry.0, *entry.1) }
+    return 0
+}
+```
+
+```output
+a 2
+```
+
+## Mistakes you will make
+
+`:=` without `local`:
+
+```xlang fails
+@entry fn main() -> i32 {
+    x := 1
+    return x
+}
+```
+
+```xlang exit=1
+@entry fn main() -> i32 {
+    local x = 1
+    return x
+}
+```
+
+`for i := 0; ...`:
+
+```xlang fails
+@entry fn main() -> i32 {
+    for i := 0; i < 3; i++ { }
+    return 0
+}
+```
+
+```xlang
+@entry fn main() -> i32 {
+    for i in 0..3 { }
+    return 0
+}
+```
+
+Relying on a method set instead of `impl`:
+
+```xlang fails=E0504
+interface Area { fn area(self) -> i32 }
+struct Square { side: i32 }
+impl Square { fn area(self: *Square) -> i32 { return self.side } }
+
+fn size(a: Area) -> i32 { return a.area() }
+
+@entry fn main() -> i32 {
+    local s = Square { side: 2 }
+    return size(s)
+}
+```
+
+```xlang exit=2
+interface Area { fn area(self) -> i32 }
+struct Square { side: i32 }
+impl Area for Square { fn area(self) -> i32 { return self.side } }
+
+fn size(a: Area) -> i32 { return a.area() }
+
+@entry fn main() -> i32 {
+    local s = Square { side: 2 }
+    return size(s)
+}
+```
+
+Sharing a `Vec` by assigning it, as with a slice header:
+
+```xlang fails=E0780
+from "std" import Vec
+
+@entry fn main() -> i32 {
+    local a = Vec<i32>()
+    local b = a
+    a.push(1)
+    return 0
+}
+```
+
+```xlang
+from "std" import println, Vec
+
+@entry fn main() -> i32 {
+    local a = Vec<i32>()
+    local b = &a
+    b.push(1)
+    println("{}", a.length())
+    return 0
+}
+```
+
+```output
+1
+```
+
+## What there is no equivalent for
+
+| Go | Use instead |
+| --- | --- |
+| Garbage collector | ownership; `Rc`, `Arc` for shared values, `new`/`delete` |
+| Goroutines in the language | [threads](/std/threads/), or [fibers](/packages/async/) |
+| Channels, `select` | a `Deque` with a `Mutex` and a `Cond` |
+| `context.Context` | pass a flag or a deadline yourself |
+| `nil` slices and maps | an empty `Vec` or map |
+| Embedding | a field, or a base `class` |
+| `any`, type switches | a payload [`enum`](/language/enums/), or [generics](/language/generics/) |
+
+## Related
+
+[Ownership](/language/ownership/), [Interfaces](/language/interfaces/), [Threads](/std/threads/), [`defer`](/language/defer/)

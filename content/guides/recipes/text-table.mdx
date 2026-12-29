@@ -1,0 +1,72 @@
+---
+title: Text table
+description: Print columns that line up, with widths computed from the data.
+---
+
+```xlang
+from "std" import format, println, String, Vec
+
+struct Row { name: str, count: i64, price: f64 }
+
+/// A line of dashes, one for each byte of the header.
+fn rule(width: usize) -> String {
+    local out = String()
+    for _ in 0..width { out.push(b'-') }
+    return out
+}
+
+/// `text` padded with blanks to `width`, on the right.
+fn left(text: str, width: usize) -> String {
+    local out = String(text)
+    while out.length() < width { out.push(b' ') }
+    return out
+}
+
+@entry fn main() -> i32 {
+    local rows: [Row; 3] = [
+        Row { name: "tea", count: 2, price: 4.5 },
+        Row { name: "coffee beans", count: 1, price: 12.25 },
+        Row { name: "mug", count: 10, price: 3.0 },
+    ]
+
+    local widest: usize = 4                      // the length of "name"
+    for row in rows {
+        if row.name.len > widest { widest = row.name.len }
+    }
+
+    local header = format("{} | {:>5} | {:>7}", left("name", widest), "count", "price")
+    println("{}", &header)
+    println("{}", rule(header.length()))
+    local total = 0.0
+    for row in rows {
+        println("{} | {:>5} | {:>7.2}", left(row.name, widest), row.count, row.price)
+        total += row.count as f64 * row.price
+    }
+    println("total {:.2}", total)
+    return 0
+}
+```
+
+```output
+name         | count |   price
+------------------------------
+tea          |     2 |    4.50
+coffee beans |     1 |   12.25
+mug          |    10 |    3.00
+total 51.25
+```
+
+## How it works
+
+- `{:>7.2}` is at least 7 wide, right aligned, with two digits after the point.
+- The width of a place is a fixed number in the text. A column whose width comes from the data is padded by `left`.
+- Widths count bytes. Text outside ASCII needs `charCount()`.
+
+## Change it
+
+- Centred titles: `{:^10}`.
+- Filled rules: `println("{:-<30}", "")` prints 30 dashes.
+
+## Related
+
+[Working with text](/std/text/), [Strings](/language/strings/)

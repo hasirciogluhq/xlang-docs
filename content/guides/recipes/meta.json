@@ -1,0 +1,9 @@
+{
+  "groups": [
+    { "title": "Recipes", "pages": ["index"] },
+    { "title": "Programs and files", "pages": ["command-line-tool", "count-words", "json-config", "walk-directory", "run-a-command", "parse-csv", "log-parser", "hash-file"] },
+    { "title": "Threads and network", "pages": ["parallel-sum", "worker-queue", "tcp-server"] },
+    { "title": "Design and algorithms", "pages": ["state-machine", "plugin-style-callbacks", "text-table", "simple-calculator", "linked-list-and-tree"] },
+    { "title": "Quality", "pages": ["unit-tests", "benchmark-a-function"] }
+  ]
+}

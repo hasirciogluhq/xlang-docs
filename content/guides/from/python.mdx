@@ -1,0 +1,254 @@
+---
+title: From Python
+description: Python forms and their xlang forms, programs side by side, typical mistakes and what has no equivalent.
+---
+
+The same: functions, lists, maps, text, modules in files, loops over collections. Not the same: braces instead of indentation, types that are checked before the program runs, fixed size numbers that wrap on overflow, no exceptions for expected failures, no `None` for everything, values that move when they own memory, and a binary as the result.
+
+## Forms
+
+| You write in Python | In xlang |
+| --- | --- |
+| `x = 1` (first time) | `local x = 1` |
+| `@dataclass class P:` | `struct P { x: i32 }` |
+| `class Color(Enum):` | `enum Color { Red, Green }` |
+| `def f(a: int) -> int:` | `fn f(a: i32) -> i32 { }` |
+| `def f(a, b=2):` | `fn f(a: i32, b: i32 = 2)` |
+| `if __name__ == "__main__":` | `@entry fn main() -> i32` |
+| `if a and not b:` | `if a && !b { }` |
+| `TypeVar("T")` | `fn f<T>(a: T) -> T` |
+| `for i in range(n):` | `for i in 0..n { }` |
+| `for x in items:` | `for x in items { }` (`x` is a pointer) |
+| `for i, x in enumerate(items):` | `for x, i in items { }` |
+| `threading.Thread(target=f)` | `threadStart(work, &data as *void)` |
+| `[]` list | `Vec<i32>()` |
+| `items.append(x)` | `items.push(x)` |
+| `len(items)` | `items.length()` |
+| `items[0]` | `*items.get(0)` |
+| `{}` dict | `HashMap<String, i32>()` |
+| `d[k] = v` | `d.put(k, v)` |
+| `d.get(k)` | `d.get(k)`, an `Option` |
+| `f"{a} {b}"` | `format("{} {}", a, b)` |
+| `print(x)` | `println("{}", x)` |
+| `s.split(",")` | `s.split(",")` on a `String` |
+| `a + b` for strings | `format("{}{}", a, b)` or `a.append(b)` |
+| `class C:` / `__init__` | `class C { fn init(self) }` |
+| `python main.py` | `xl run main.xl`, or `xl build` for a binary |
+| `lambda x: x + 1` | `\|x: i32\| x + 1` |
+| `None` | `Option.None`, or `nil` for a pointer |
+| `raise` / `try: except:` | `Result` and `?` |
+| `import math` | `import * as math from "std/math"` |
+| `pytest` | `@test fn` and `xl test` |
+
+## Side by side
+
+Loop and format.
+
+```python
+for i in range(1, 4):
+    print(f"{i} squared is {i * i}")
+```
+
+```xlang
+from "std" import println
+
+@entry fn main() -> i32 {
+    for i in 1..4 { println("{} squared is {}", i, i * i) }
+    return 0
+}
+```
+
+```output
+1 squared is 1
+2 squared is 4
+3 squared is 9
+```
+
+Count words in a dict.
+
+```python
+counts = {}
+for w in "a b a".split():
+    counts[w] = counts.get(w, 0) + 1
+print(counts["a"])
+```
+
+```xlang
+from "std" import HashMap, Option, println, String
+
+@entry fn main() -> i32 {
+    local counts = HashMap<String, i32>()
+    for word in String("a b a").split(" ") {
+        switch counts.get(word.clone()) {
+            case Option.Some(n) { *n += 1 }
+            case Option.None { counts.put(word.clone(), 1) }
+        }
+    }
+    println("{}", *counts.get(String("a")).unwrap())
+    return 0
+}
+```
+
+```output
+2
+```
+
+A class.
+
+```python
+class Account:
+    def __init__(self, owner):
+        self.owner, self.balance = owner, 0
+    def add(self, n):
+        self.balance += n
+```
+
+```xlang
+from "std" import println, String
+
+class Account {
+    owner: String
+    balance: i64
+    fn init(self, owner: str) {
+        self.owner = String(owner)
+        self.balance = 0
+    }
+    fn add(self, n: i64) { self.balance += n }
+}
+
+@entry fn main() -> i32 {
+    local a = Account("Ada")
+    a.add(50)
+    println("{} {}", &a.owner, a.balance)
+    return 0
+}
+```
+
+```output
+Ada 50
+```
+
+Exceptions become values.
+
+```python
+try:
+    n = int("4x")
+except ValueError:
+    n = 0
+```
+
+```xlang
+from "std" import println, String, toI64
+
+@entry fn main() -> i32 {
+    local n: i64 = 0
+    if !toI64(&String("4x"), &n) { n = 0 }
+    println("{}", n)
+    return 0
+}
+```
+
+```output
+0
+```
+
+## Mistakes you will make
+
+`def` and indentation:
+
+```xlang fails=E0002
+def add(a, b):
+    return a + b
+```
+
+```xlang exit=3
+fn add(a: i32, b: i32) -> i32 { return a + b }
+
+@entry fn main() -> i32 { return add(1, 2) }
+```
+
+A list that is read with `[ ]`:
+
+```xlang fails
+from "std" import Vec
+
+@entry fn main() -> i32 {
+    local v = Vec<i32>()
+    v.push(5)
+    return v[0]
+}
+```
+
+```xlang exit=5
+from "std" import Vec
+
+@entry fn main() -> i32 {
+    local v = Vec<i32>()
+    v.push(5)
+    return *v.get(0)
+}
+```
+
+`elif`:
+
+```xlang fails=E0002
+@entry fn main() -> i32 {
+    local n = 2
+    if n == 1 { return 1 }
+    elif n == 2 { return 2 }
+    return 0
+}
+```
+
+```xlang exit=2
+@entry fn main() -> i32 {
+    local n = 2
+    if n == 1 { return 1 }
+    else if n == 2 { return 2 }
+    return 0
+}
+```
+
+`range(3)` is not a function. Write `for i in 0..3`. The compiler 1.0.0-rc.32 reports nothing for `for i in range(3)`, and the loop never runs.
+
+Passing a list and using it again:
+
+```xlang fails=E0780
+from "std" import Vec
+
+fn count(v: Vec<i32>) -> usize { return v.length() }
+
+@entry fn main() -> i32 {
+    local v = Vec<i32>()
+    count(v)
+    return v.length() as i32
+}
+```
+
+```xlang
+from "std" import Vec
+
+fn count(v: *Vec<i32>) -> usize { return v.length() }
+
+@entry fn main() -> i32 {
+    local v = Vec<i32>()
+    count(&v)
+    return v.length() as i32
+}
+```
+
+## What there is no equivalent for
+
+| Python | Use instead |
+| --- | --- |
+| A REPL | `xl run file.xl` |
+| Dynamic types | [generics](/language/generics/) or a payload `enum` |
+| List and dict comprehensions | a `for` loop |
+| `yield` | a type with `fn next(self: *T) -> Option<E>` |
+| `with` | a class with `drop` |
+| Big integers by default | `i64`; `BigInt` in [`std/math`](/std/reference/math/) |
+| pip | [packages](/packages/) with `xl pkg install` |
+
+## Related
+
+[Lists](/std/lists/), [Maps and sets](/std/maps/), [Working with text](/std/text/), [Ownership](/language/ownership/)

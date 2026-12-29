@@ -1,0 +1,59 @@
+---
+title: Benchmark a function
+description: Time a function with the monotonic clock, take the best of several runs and keep the result alive.
+---
+
+```xlang
+from "std" import println, sysMonotonicNanos
+
+/// The function under test: the sum of the squares below `n`.
+fn work(n: i64) -> i64 {
+    local sum: i64 = 0
+    for i in 0..n { sum += i * i }
+    return sum
+}
+
+/// Nanoseconds of the fastest of `runs` calls. The results are added into `sink`, so that no call can be left out.
+fn best<F: fn(i64) -> i64>(runs: i32, n: i64, sink: *i64, f: F) -> i64 {
+    local fastest: i64 = 0
+    for r in 0..runs {
+        local start = sysMonotonicNanos()
+        local result = f(n + r as i64)        // another argument each run
+        local took = sysMonotonicNanos() - start
+        *sink += result
+        if r == 0 || took < fastest { fastest = took }
+    }
+    return fastest
+}
+
+@entry fn main() -> i32 {
+    local sink: i64 = 0
+    local nanos = best(5, 100000, &sink, |n| work(n))
+    println("ran: {}", sink != 0)
+    println("measured: {}", nanos < 1000000000)
+    return 0
+}
+```
+
+```output
+ran: true
+measured: true
+```
+
+Print `nanos` itself to see the time; it differs from run to run.
+
+## How it works
+
+- `sysMonotonicNanos` never goes back, so a difference of two reads is a duration.
+- The fastest run has the least noise from the rest of the machine.
+- The result is used, so the optimizer cannot remove the call.
+- Build with `-O3` to measure: `xl build main.xl -O3 -o bench`.
+
+## Change it
+
+- Average in place of best: add all `took` and divide by `runs`.
+- Very short functions: time a loop of 1000 calls and divide.
+
+## Related
+
+[Time and dates](/std/time/), [Optimization](/compiler/optimization/)

@@ -1,0 +1,65 @@
+---
+title: Coming from another language
+description: Which page to read for your language, and the 15 differences that surprise everybody.
+---
+
+Pick the language you know best. Each page has a table of forms, programs side by side, the mistakes you are likely to make, and what has no equivalent.
+
+| You know | Read |
+| --- | --- |
+| C | [From C](/guides/from/c/) |
+| C++ | [From C++](/guides/from/cpp/) |
+| Rust | [From Rust](/guides/from/rust/) |
+| Go | [From Go](/guides/from/go/) |
+| Zig | [From Zig](/guides/from/zig/) |
+| TypeScript or JavaScript | [From TypeScript](/guides/from/typescript/) |
+| Python | [From Python](/guides/from/python/) |
+
+## 15 differences that surprise everybody
+
+| # | The rule | Form |
+| --- | --- | --- |
+| 1 | A variable is `local` in a function and `global` at the top of a file. `let` and `var` do not exist | `local x = 1` |
+| 2 | One statement per line, no `;` | |
+| 3 | The entry is marked, and it returns the exit status | `@entry fn main() -> i32` |
+| 4 | Conditions have no parentheses, every body has braces | `if a > 0 { }` |
+| 5 | `if` and `switch` are statements, not values | `c ? a : b` |
+| 6 | A function with a result ends every path in `return` | `return x` |
+| 7 | A character is a byte | `b'a'` is a `u8` |
+| 8 | There is no `+` for text built while the program runs | `format("{}{}", a, b)` |
+| 9 | A `Vec` has no `[ ]` | `*list.get(0)`, `list.set(0, 5)` |
+| 10 | Arrays, slices and `str` have `len`, a `Vec` and a `String` have `length()` | `s.len`, `v.length()` |
+| 11 | `for x in list` gives the address of each element | `*x` |
+| 12 | A variant always carries the name of its enum | `Option.Some(x)`, `Color.Red` |
+| 13 | A `String`, a `Vec` and every type that owns one **moves** when passed or assigned | `f(&v)` or `f(v.clone())` |
+| 14 | A failure is a value; there are no exceptions | `Result<T, E>`, `e?` |
+| 15 | One pointer type for reading and writing, no lifetimes | `*T`, `&x` |
+
+## The one program every newcomer needs
+
+```xlang
+from "std" import println, String, Vec
+
+fn total(list: *Vec<i32>) -> i32 {
+    local sum = 0
+    for x in list { sum += *x }
+    return sum
+}
+
+@entry fn main() -> i32 {
+    local numbers = Vec<i32>()
+    numbers.push(3)
+    numbers.push(4)
+    local name = String("sum")
+    println("{} = {}", &name, total(&numbers))
+    return 0
+}
+```
+
+```output
+sum = 7
+```
+
+## Related
+
+[The language on one page](/language/one-page/), [What xlang does not have](/language/not-in-xlang/), [Ownership](/language/ownership/)

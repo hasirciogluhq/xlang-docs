@@ -1,0 +1,7 @@
+{
+  "groups": [
+    { "title": "Coming from", "pages": ["index"] },
+    { "title": "Systems languages", "pages": ["c", "cpp", "rust", "go", "zig"] },
+    { "title": "Scripting languages", "pages": ["typescript", "python"] }
+  ]
+}

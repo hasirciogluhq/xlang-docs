@@ -1,0 +1,249 @@
+---
+title: From C++
+description: C++ forms and their xlang forms, programs side by side, typical mistakes and what has no equivalent.
+---
+
+The same: classes with constructors and destructors, RAII, templates (here generics, one copy per type), virtual methods, closures, raw pointers, native code. Not the same: no references (only `*T`), no copy constructors (a value with a `drop` moves), no exceptions, no header files, no multiple inheritance, and `std::` is the module `"std"`.
+
+## Forms
+
+| You write in C++ | In xlang |
+| --- | --- |
+| `auto x = 1;` | `local x = 1` |
+| `constexpr int N = 10;` | `const N = 10` |
+| `int f(int a)` | `fn f(a: i32) -> i32` |
+| `Foo()` constructor | `fn init(self)` |
+| `~Foo()` destructor | `fn drop(self)` |
+| `Foo foo(1);` | `local foo = Foo(1)` |
+| `#include "a.hpp"` | `from "a" import name` |
+| `TEST(...)` | `@test fn name()` |
+| `cmake --build` | `xl build -O3` |
+| `virtual int legs()` / `override` | `virtual fn legs(self) -> i32` / `override fn` |
+| `class Dog : public Animal` | `class Dog : Animal` |
+| abstract class | `interface` |
+| `template<class T> T f(T a)` | `fn f<T>(a: T) -> T` |
+| `std::string` | `String` |
+| `std::string_view` | `str` |
+| `std::vector<int> v;` | `local v = Vec<i32>()` |
+| `v[i]`, `v[i] = x` | `*v.get(i)`, `v.set(i, x)` |
+| `v.size()` | `v.length()` |
+| `std::unordered_map<std::string, int>` | `HashMap<String, i32>` |
+| `std::unique_ptr<T>` | `Box<T>` |
+| `std::shared_ptr<T>` | `Rc<T>`, `Arc<T>` between threads |
+| `std::optional<T>` | `Option<T>` |
+| `std::expected<T, E>` | `Result<T, E>` |
+| `[x](int y) { return x + y; }` | `\|y\| x + y` |
+| `std::cout << x << "\n";` | `println("{}", x)` |
+| `std::format("{}", x)` | `format("{}", x)` |
+| `throw` / `catch` | `return Result.Err(e)`; `panic` and `try` |
+| `std::thread t(f, &d); t.join();` | `threadStart(f, &d as *void)` and `threadJoin(t)` |
+| `std::mutex` | `Mutex`, `mutexLock`, `mutexUnlock` |
+
+## Side by side
+
+RAII: the destructor runs at the end of the block.
+
+```cpp
+struct Guard {
+    std::string name;
+    ~Guard() { std::cout << "release " << name << "\n"; }
+};
+int main() {
+    Guard g{"lock"};
+    std::cout << "work\n";
+}
+```
+
+```xlang
+from "std" import println, String
+
+class Guard {
+    name: String
+    fn init(self, name: str) { self.name = String(name) }
+    fn drop(self) { println("release {}", &self.name) }
+}
+
+@entry fn main() -> i32 {
+    local g = Guard("lock")
+    println("work")
+    return 0
+}
+```
+
+```output
+work
+release lock
+```
+
+Virtual methods through pointers.
+
+```cpp
+struct Animal { virtual int legs() { return 0; } virtual ~Animal() = default; };
+struct Dog : Animal { int legs() override { return 4; } };
+int main() {
+    std::vector<std::unique_ptr<Animal>> zoo;
+    zoo.push_back(std::make_unique<Dog>());
+    for (auto &a : zoo) std::cout << a->legs() << "\n";
+}
+```
+
+```xlang
+from "std" import println, Vec
+
+class Animal { virtual fn legs(self) -> i32 { return 0 } }
+class Dog : Animal { override fn legs(self) -> i32 { return 4 } }
+
+@entry fn main() -> i32 {
+    local zoo = Vec<*Animal>()
+    zoo.push(new Dog() as *Animal)
+    for a in zoo { println("{}", (*a).legs()) }
+    for a in zoo { delete *a }
+    return 0
+}
+```
+
+```output
+4
+```
+
+A template and a lambda.
+
+```cpp
+template<class F> int apply(F f, int x) { return f(x); }
+int main() {
+    int step = 10;
+    std::cout << apply([&](int v) { return v + step; }, 5) << "\n";
+}
+```
+
+```xlang
+from "std" import println
+
+fn apply<F: fn(i32) -> i32>(f: F, x: i32) -> i32 { return f(x) }
+
+@entry fn main() -> i32 {
+    local step = 10
+    println("{}", apply(|v| v + step, 5))
+    return 0
+}
+```
+
+```output
+15
+```
+
+A map that counts.
+
+```cpp
+std::unordered_map<std::string, int> n;
+for (auto w : {"a", "b", "a"}) ++n[w];
+std::cout << n["a"] << "\n";
+```
+
+```xlang
+from "std" import HashMap, Option, println, String
+
+@entry fn main() -> i32 {
+    local counts = HashMap<String, i32>()
+    for word in ["a", "b", "a"] {
+        local key = String(*word)
+        switch counts.get(key.clone()) {
+            case Option.Some(n) { *n += 1 }
+            case Option.None { counts.put(key, 1) }
+        }
+    }
+    println("{}", *counts.get(String("a")).unwrap())
+    return 0
+}
+```
+
+```output
+2
+```
+
+## Mistakes you will make
+
+A reference parameter:
+
+```xlang fails=E0002
+fn bump(x: &i32) { }
+
+@entry fn main() -> i32 { return 0 }
+```
+
+```xlang exit=2
+fn bump(x: *i32) { *x += 1 }
+
+@entry fn main() -> i32 {
+    local n = 1
+    bump(&n)
+    return n
+}
+```
+
+Using a value after passing it, as if it were copied:
+
+```xlang fails=E0780
+from "std" import println, String, Vec
+
+@entry fn main() -> i32 {
+    local v = Vec<String>()
+    local name = String("Ada")
+    v.push(name)
+    println("{}", &name)
+    return 0
+}
+```
+
+```xlang
+from "std" import println, String, Vec
+
+@entry fn main() -> i32 {
+    local v = Vec<String>()
+    local name = String("Ada")
+    v.push(name.clone())
+    println("{}", &name)
+    return 0
+}
+```
+
+```output
+Ada
+```
+
+A method declared inside a `struct`:
+
+```xlang fails=E0002
+struct Point {
+    x: i32
+    fn get(self) -> i32 { return self.x }
+}
+
+@entry fn main() -> i32 { return 0 }
+```
+
+```xlang exit=3
+struct Point { x: i32 }
+impl Point { fn get(self: *Point) -> i32 { return self.x } }
+
+@entry fn main() -> i32 {
+    local p = Point { x: 3 }
+    return p.get()
+}
+```
+
+## What there is no equivalent for
+
+| C++ | Use instead |
+| --- | --- |
+| References `T&`, `const T&` | `*T` |
+| Copy and move constructors | `clone()`; moving is built in |
+| Exceptions | `Result`; `panic` for bugs |
+| Multiple inheritance | one base class and [interfaces](/language/interfaces/) |
+| `const` methods, `private` | a comment; `export` limits what other files see |
+| Operator overloading of members | `fn ==(a: *T, b: *T) -> bool` at the top of a file |
+| Template specialization | [interfaces](/language/interfaces/) or separate overloads |
+
+## Related
+
+[Classes](/language/classes/), [Ownership](/language/ownership/), [Generics](/language/generics/), [Calling C++](/guides/cpp/)

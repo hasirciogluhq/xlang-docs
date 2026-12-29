@@ -1,0 +1,61 @@
+---
+title: Walk a folder
+description: Visit every file below a folder and print the largest ones.
+---
+
+```xlang
+from "std" import files, format, fsStat, fsWrite, println, String, Vec
+
+struct Found { path: String, size: i64 }
+
+fn walk(folder: *String, out: *Vec<Found>) {
+    for name in files.listDir(folder) {
+        local path = format("{}/{}", folder, name)
+        if files.isSymlink(&path) { continue }            // a link can lead in a circle
+        if files.isDir(&path) { walk(&path, out) }
+        else {
+            local info = fsStat(path.cstr())
+            if info.ok { out.push(Found { path: path.clone(), size: info.size }) }
+        }
+    }
+}
+
+@entry fn main() -> i32 {
+    local root = String("tree")
+    if !files.makeDirAll(&String("tree/sub")) { return 1 }
+    fsWrite("tree/small.txt", "1")
+    fsWrite("tree/sub/large.txt", "1234567890")
+    fsWrite("tree/sub/medium.txt", "12345")
+
+    local found = Vec<Found>()
+    walk(&root, &found)
+    found.sortBy(|a, b| (b.size - a.size) as i32)
+    for f, i in found {
+        if i == 2 { break }
+        println("{:>6} {}", f.size, &f.path)
+    }
+    return files.removeAll(&root) ? 0 : 1
+}
+```
+
+```output
+    10 tree/sub/large.txt
+     5 tree/sub/medium.txt
+```
+
+## How it works
+
+- `files.listDir` gives the names in a folder, without `.` and `..`, in the order of the system.
+- `files.isSymlink` is tested first, so that a link to a parent folder does not repeat for ever.
+- `fsStat` takes the path as a `*u8` with a 0 at its end: `path.cstr()`.
+- `sortBy` takes a function that returns less than, equal to or above 0.
+
+## Change it
+
+- Skip folders by name: `if name.equals(".git") { continue }`.
+- Only one kind of file: `if !path.endsWith(".log") { continue }`.
+- Total size: add `info.size` to a counter passed as `*i64`.
+
+## Related
+
+[Files and folders](/std/files/), [Lists](/std/lists/)

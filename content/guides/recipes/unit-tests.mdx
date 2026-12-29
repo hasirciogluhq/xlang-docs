@@ -1,0 +1,68 @@
+---
+title: Unit tests
+description: Test functions beside the code they check, a test for a panic, and how to run them.
+---
+
+```xlang test title="stack.xl"
+from "std" import assert, Option, Vec
+
+/// A last in, first out list.
+struct Stack { items: Vec<i32> }
+
+impl Stack {
+    fn push(self: *Stack, x: i32) { self.items.push(x) }
+
+    fn pop(self: *Stack) -> Option<i32> {
+        if self.items.isEmpty() { return Option.None }
+        return Option.Some(self.items.pop())
+    }
+}
+
+fn divide(a: i32, b: i32) -> i32 {
+    if b == 0 { panic("divide by zero") }
+    return a / b
+}
+
+@test fn popGivesTheLastValue() {
+    local stack = Stack { items: Vec<i32>() }
+    stack.push(1)
+    stack.push(2)
+    assert!(stack.pop().unwrap() == 2)
+    assert!(stack.pop().unwrap() == 1, "the first value comes last")
+}
+
+@test fn popOfAnEmptyStack() {
+    local stack = Stack { items: Vec<i32>() }
+    assert!(stack.pop().isNone())
+}
+
+@test fn divideRefusesZero() {
+    local refused = false
+    try {
+        local x = divide(1, 0)
+    } catch { refused = true }
+    assert!(refused)
+}
+```
+
+```sh
+xl build stack.xl --test -o stack-tests
+./stack-tests
+xl test                                   # in a project: all tests
+```
+
+## How it works
+
+- `@test fn` takes nothing and returns nothing. It is not part of an ordinary build.
+- `assert!(condition, "text")` panics when the condition is false, and that fails the test.
+- A failed test does not stop the others.
+- `try { } catch { }` catches the panic of the function under test.
+
+## Change it
+
+- Test a whole program: put a `*.test.xl` file with an `@entry` beside it.
+- Code for tests only: put it between `#if test` and `#endif`.
+
+## Related
+
+[Tests](/language/tests/), [`xl test`](/xl/test/), [Panics](/language/panics/)

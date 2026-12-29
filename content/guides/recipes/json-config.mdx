@@ -1,0 +1,71 @@
+---
+title: JSON config
+description: Read a JSON file into a struct, with a default for every setting that is missing.
+---
+
+```xlang
+from "std" import files, fsReadAllString, fsWrite, jsonPointerGet, jsonText, jsonValid, println, Result, String, toI64
+
+struct Config {
+    host: String
+    port: i64
+    verbose: bool
+}
+
+/// The text of one value, or `fallback` when the pointer names nothing.
+/// A string comes without its quotes and escapes, a number or a bool as written.
+fn textOr(json: *String, path: str, fallback: str) -> String {
+    local place = jsonPointerGet(json, &String(path))
+    if place.end == place.at { return String(fallback) }
+    if json.asStr()[place.at] == b'"' { return jsonText(json, place.at, place.end) }
+    return json.slice(place.at, place.end - place.at)
+}
+
+fn load(path: *String) -> Result<Config, str> {
+    local json = fsReadAllString(path.cstr())
+    if json.length() == 0 { return Result.Err("cannot read the file") }
+    if !jsonValid(&json) { return Result.Err("not valid JSON") }
+
+    local port: i64 = 8080
+    local portText = textOr(&json, "/server/port", "8080")
+    if !toI64(&portText, &port) || port < 1 || port > 65535 { return Result.Err("wrong port") }
+
+    return Result.Ok(Config {
+        host: textOr(&json, "/server/host", "localhost"),
+        port: port,
+        verbose: textOr(&json, "/verbose", "false").equals("true")
+    })
+}
+
+@entry fn main() -> i32 {
+    local path = String("config.json")
+    if !fsWrite(path.cstr(), r#"{"server": {"port": 9000}, "verbose": true}"#) { return 1 }
+    switch load(&path) {
+        case Result.Ok(config) { println("{}:{} verbose={}", &config.host, config.port, config.verbose) }
+        case Result.Err(why) { println("{}: {}", &path, why) }
+    }
+    return files.removeFile(&path) ? 0 : 1
+}
+```
+
+```output
+localhost:9000 verbose=true
+```
+
+## How it works
+
+- A JSON pointer such as `/server/port` names one value. An empty range (`end == at`) means that it is not there.
+- `jsonValid` runs first: the other functions expect valid text.
+- `jsonText` reads strings only and gives an empty text for a number or a bool. Those are cut out with `slice`.
+- Numbers are converted and checked here.
+- `load` returns a `Result`, so the caller decides what a bad file means.
+
+## Change it
+
+- A missing file as "all defaults": test `files.exists(path)` and build the `Config` without reading.
+- A required setting: test the range in `load` and return `Result.Err` when it is empty.
+- Write settings back: use `JsonWriter`, see [JSON](/std/json/).
+
+## Related
+
+[JSON](/std/json/), [Files and folders](/std/files/), [Option, Result and `?`](/language/results/)
