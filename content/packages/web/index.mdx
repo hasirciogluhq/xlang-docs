@@ -1,0 +1,225 @@
+---
+title: Web
+description: Build web servers and JSON APIs with xl-web - routes, JSON, middleware, uploads, static files, WebSocket, TLS and tests.
+---
+
+<Package name="xl-web" />
+
+```bash
+xl new api
+cd api
+xl pkg install github.com/hasirciogluhq/xl-web
+```
+
+## Smallest server
+
+```xlang norun
+from "std" import format
+from "github.com/hasirciogluhq/xl-web" import Request, Router, serve
+
+@entry fn main() -> i32 {
+    local app = Router()
+    app.get("/", |req: *Request| "hello\n")
+    app.get("/hello/:name", |req: *Request| format("hello {}\n", req.param("name")))
+    return serve(&app, 8080)
+}
+```
+
+`xl run`, then open `http://localhost:8080/hello/ada`. The server uses every CPU and speaks HTTP/1.1 and HTTP/2.
+
+## A JSON API
+
+This program calls its own routes, so you can run it without a browser:
+
+```xlang
+from "std" import Mutex, Option, Result, String, Vec, mutexLock, mutexUnlock, println
+from "github.com/hasirciogluhq/xl-web" import Problem, Request, Response, Router, json, jsonable, problem
+from "github.com/hasirciogluhq/xl-web/testing" import Call
+
+@jsonable
+class Todo {
+    id: i64
+    title: String
+}
+
+@jsonable
+class NewTodo { title: String }
+
+class Store {
+    lock: Mutex
+    todos: Vec<Todo>
+
+    fn add(self, req: *Request) -> Result<Response, Problem> {
+        local input = req.json<NewTodo>()?
+        if input.title.length() == 0 { return Result.Err(problem(422, "title is empty")) }
+        mutexLock(&self.lock)
+        defer mutexUnlock(&self.lock)
+        local todo = Todo()
+        todo.id = self.todos.length() as i64 + 1
+        todo.title = input.title.clone()
+        local answer = json(&todo, 201)
+        self.todos.push(todo)
+        return Result.Ok(answer)
+    }
+
+    fn list(self) -> Response {
+        mutexLock(&self.lock)
+        defer mutexUnlock(&self.lock)
+        return json(&self.todos)
+    }
+}
+
+@entry fn main() -> i32 {
+    local store = Store()
+    local s = &store
+    local app = Router()
+    app.post("/todos", move |req: *Request| s.add(req))
+    app.get("/todos", move |req: *Request| s.list())
+
+    local post = Call("POST", "/todos")
+    post.json(r#"{"title": "write docs"}"#)
+    println("{}", post.send(&app).status)
+
+    local wrong = Call("POST", "/todos")
+    wrong.json(r#"{"title": 5}"#)
+    println("{}", wrong.send(&app).status)
+
+    local list = Call("GET", "/todos")
+    println("{}", &list.send(&app).body)
+    return 0
+}
+```
+
+```output
+201
+422
+[{"id":1,"title":"write docs"}]
+```
+
+To serve it, replace the calls by `return serve(&app, 8080)`.
+
+## Routes
+
+| Path | Matches | Read with |
+| --- | --- | --- |
+| `/users` | exactly this | |
+| `/users/:id` | one part | `req.param("id")`, or `req.int("id")?` for a number |
+| `/files/*path` | all the rest | `req.param("path")` |
+
+`get`, `post`, `put`, `patch`, `delete` and `route(method, path, handler)` add routes. `app.group("/admin")` gives a router for the paths below it. A wrong method is answered with 405, an unknown path with 404.
+
+## What a handler returns
+
+| Value | Answer |
+| --- | --- |
+| `String`, `str` | 200, text |
+| `Response` from `json`, `html`, `text`, `bytes`, `empty(204)`, `redirect`, `stream`, `events` | that one |
+| `problem(status, detail)` | an error as JSON (RFC 9457) |
+| `Result<Response, Problem>` | either; then `?` works in the handler |
+
+## What a request has
+
+`param`, `int`, `query`, `queryInt`, `header`, `cookie`, `form`, `bearer`, `basic`, `body`, `json<T>()`, `remote`, and `set` / `get<T>` for values that a layer leaves for the handler.
+
+## JSON of your types
+
+```xlang
+from "std" import Option, Result, String, Vec, println
+from "github.com/hasirciogluhq/xl-web" import decode, encode, jsonable
+
+@jsonable
+class User {
+    id: i64
+    @rename("full_name") name: String
+    @optional bio: String
+    @skip secret: String
+    tags: Vec<String>
+    age: Option<i32>
+}
+
+@entry fn main() -> i32 {
+    switch decode<User>(r#"{"id": 1, "full_name": "Ada", "tags": ["math"], "age": null}"#) {
+        case Result.Ok(user) { println("{}", encode(&user)) }
+        case Result.Err(why) { println("{}", &why) }
+    }
+    switch decode<User>(r#"{"id": "one", "full_name": "Ada", "tags": []}"#) {
+        case Result.Ok(user) { }
+        case Result.Err(why) { println("{}", &why) }
+    }
+    return 0
+}
+```
+
+```output
+{"id":1,"full_name":"Ada","bio":"","tags":["math"],"age":null}
+id: expected a number
+```
+
+## Layers
+
+A layer runs around the handlers of its router. The first one is the outermost. Every name in the parts below is imported from `github.com/hasirciogluhq/xl-web`.
+
+```xlang fragment
+app.use(logger)
+app.use(recover)                  // a panic becomes a 500
+app.use(Cors("https://example.com"))
+app.use(Timeout(10000))
+app.use(Compress())
+app.use(|req: *Request, next: *Next| -> Response {
+    if req.bearer().isNone() { return respond(problem(401, "")) }
+    return next.run(req)
+})
+```
+
+Also there: `requestId`, `secureHeaders`, `BodyLimit(max)`, `RateLimit(max, seconds)`, `Decompress()`.
+
+## Files, uploads, WebSocket
+
+```xlang fragment
+app.get("/static/*path", Files("public"))
+
+app.streamed("POST", "/upload", 1073741824, |req: *Request| -> Result<String, Problem> {
+    local form = req.multipart()?
+    local piece = String()
+    while form.next()? {
+        while form.read(&piece, 65536)? > 0 { piece.clear() }       // store it instead
+    }
+    return Result.Ok(String("done"))
+})
+
+app.get("/echo", |req: *Request| webSocket(req, |ws: *WebSocketConnection| {
+    while true {
+        local got = ws.receive()
+        if got.isErr() { return }
+        local message = got.unwrap()
+        switch message {
+            case Message.Text(text) { if ws.sendText(&text).isErr() { return } }
+            default { }
+        }
+    }
+}))
+```
+
+## Settings of the server
+
+```xlang fragment
+local server = Server(&app)
+server.host = "127.0.0.1"
+server.port = 8443
+server.useTls("cert.pem", "key.pem")
+server.limits.maxBody = 10485760
+return server.run()
+```
+
+The limits have safe defaults: a body of 1 MiB, 10 seconds for a head, 10000 connections. Ctrl+C lets the running requests end.
+
+## Rules
+
+- Handlers run on several threads at once. Protect what they share with a `Mutex` of `std/thread`.
+- Give a handler a pointer to shared data with `move`, as in the example. A handler that owns a `String` or a `Vec` is refused when the program starts.
+- Work that computes for long goes through `blocking(req.fiber(), f)` of [Async](/packages/async/).
+- Do not compress an answer that has a secret beside text of a stranger.
+
+## Related
+
+[All names](/packages/web/reference/), [Postgres](/packages/postgres/), [Fetch](/packages/fetch/)

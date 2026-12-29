@@ -1,0 +1,111 @@
+---
+title: Postgres
+description: Use PostgreSQL with xl-postgres - a pool, queries with parameters, rows as objects, transactions and notifications.
+---
+
+<Package name="xl-postgres" />
+
+The package speaks the PostgreSQL protocol itself; libpq is not needed. Queries run in [fibers](/packages/async/).
+
+```bash
+xl pkg install github.com/hasirciogluhq/xl-postgres
+xl pkg install github.com/hasirciogluhq/xl-fiber
+```
+
+## A whole program
+
+```xlang norun
+from "std" import Option, Result, String, println
+from "std/os" import env
+from "github.com/hasirciogluhq/xl-fiber" import FiberContext
+from "github.com/hasirciogluhq/xl-postgres" import PgError, Pool, Transaction, fromRow, openPool, params
+
+@fromRow
+class User {
+    id: i64
+    name: String
+    @rename("invited_by") invitedBy: Option<i64>
+}
+
+fn work(db: *Pool) -> Result<bool, PgError> {
+    db.script("create table if not exists users (id bigserial primary key, name text unique not null, invited_by bigint)")?
+
+    local ada = db.one<User>("insert into users (name) values ($1) returning *", params("ada"))?
+    local id = ada.id
+
+    db.transaction(|tx: *Transaction| -> Result<bool, PgError> {
+        tx.exec("insert into users (name, invited_by) values ($1, $2)", params("bob", id))?
+        tx.exec("insert into users (name, invited_by) values ($1, $2)", params("eve", id))?
+        return Result.Ok(true)
+    })?
+
+    for user in db.all<User>("select * from users order by id", params())? {
+        println("{} {}", user.id, &user.name)
+    }
+    return Result.Ok(true)
+}
+
+@entry fn main() -> i32 {
+    local url = env.getOr(&String("DATABASE_URL"), String("postgres://postgres@localhost/postgres"))
+    local ctx = FiberContext()
+    local failed = false
+    ctx.spawn(|| {
+        local opened = openPool(&ctx, url.asStr())
+        if opened.isErr() {
+            println("{}", opened.unwrapErr().text())
+            failed = true
+            return
+        }
+        local db = opened.unwrap()
+        local result = work(&db)
+        if result.isErr() {
+            println("{}", result.unwrapErr().text())
+            failed = true
+        }
+    })
+    ctx.run()
+    return failed ? 1 : 0
+}
+```
+
+A database to try it with:
+
+```bash
+docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=secret postgres:18
+DATABASE_URL=postgres://postgres:secret@localhost/postgres xl run
+```
+
+## Methods of Pool
+
+| Method | Gives |
+| --- | --- |
+| `all<T>(sql, params(...))` | all rows as objects |
+| `find<T>` | the first one, if there is one |
+| `one<T>` | the first one, or an error |
+| `scalar<T>` | the first column of the first row |
+| `exec` | how many rows changed |
+| `script(sql)` | several statements, for migrations |
+| `batch(&b)` | many statements in one round trip |
+| `transaction(f)` | commits after `Ok`, rolls back after an error |
+| `acquire()` | one connection, for `stream`, `copyIn`, `copyOut` |
+
+## Types
+
+| xlang | PostgreSQL |
+| --- | --- |
+| `bool`, `i16`, `i32`, `i64`, `f32`, `f64` | the same sizes |
+| `String` | every type as text: `text`, `numeric`, `jsonb`, ... |
+| `Bytes`, `Uuid`, `Timestamp`, `Date`, `TimeOfDay` | `bytea`, `uuid`, `timestamptz`, `date`, `time` |
+| `Option<T>` | a column that can be `NULL` |
+| `Vec<T>` | an array |
+
+## Rules
+
+- **Values go into `params(...)`, never into the text of the SQL.** Then nobody can change the statement.
+- `sslmode=require` in the address checks the certificate too. Use it for every server that is not on your machine.
+- An error has `kind`, the `code` of the server, and `isUniqueViolation()` and `isRetryable()`.
+- `ctx.timeout(500, || { ... })` also stops the statement on the server.
+
+## Related
+
+[All names](/packages/postgres/reference/), [Web](/packages/web/)

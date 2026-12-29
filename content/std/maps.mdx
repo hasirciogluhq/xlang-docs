@@ -1,0 +1,157 @@
+---
+title: Maps and sets
+description: HashMap, HashSet and BTreeMap - put, get, count, walk, and keys of your own.
+---
+
+| Type | Holds | Order | Finds in |
+| --- | --- | --- | --- |
+| `HashMap<K, V>` | a value for each key | none | constant time |
+| `HashSet<T>` | keys only | none | constant time |
+| `BTreeMap<K, V>` | a value for each key | sorted | log n |
+
+## Smallest example
+
+```xlang
+from "std" import HashMap, Option, String, println
+
+@entry fn main() -> i32 {
+    local ages = HashMap<String, i32>()
+    ages.put(String("Ada"), 36)
+    switch ages.get(String("Ada")) {
+        case Option.Some(age) { println("{}", *age) }
+        case Option.None { println("not there") }
+    }
+    return 0
+}
+```
+
+```output
+36
+```
+
+`get` takes the key as a value and gives the address of what is stored.
+
+## Count words
+
+```xlang
+from "std" import HashMap, Option, String, Vec, println
+
+@entry fn main() -> i32 {
+    local counts = HashMap<String, i32>()
+    for word in String("to be or not to be").split(" ") {
+        switch counts.get(word.clone()) {
+            case Option.Some(n) { *n += 1 }
+            case Option.None { counts.put(word.clone(), 1) }
+        }
+    }
+    local words = Vec<String>()
+    for entry in counts { words.push(entry.0.clone()) }
+    words.sortBy(fn(a: *String, b: *String) -> i32 { return a.compare(b) })
+    for word in words {
+        println("{} {}", word, *counts.get(word.clone()).unwrap())
+    }
+    return 0
+}
+```
+
+```output
+be 2
+not 1
+or 1
+to 2
+```
+
+A walk gives a pair: `entry.0` is the address of the key, `entry.1` that of the value. The order is not fixed, so the example sorts the keys.
+
+## Methods
+
+| `HashMap` | Does |
+| --- | --- |
+| `put(k, v)` | adds, or replaces the value of an equal key |
+| `get(k) -> Option<*V>` | the address of the value |
+| `containsKey(k) -> bool` | |
+| `remove(k) -> Option<V>` | takes the value out |
+| `length()`, `isEmpty()`, `clear()` | |
+
+| `HashSet` | Does |
+| --- | --- |
+| `add(k)`, `contains(k)`, `remove(k)` | |
+| `toVec()` | its elements as a list |
+
+## Numbers as keys
+
+A number is wrapped in `I32Key`, `I64Key` or `U64Key`:
+
+```xlang
+from "std" import HashMap, I64Key, String, println
+
+@entry fn main() -> i32 {
+    local names = HashMap<I64Key, String>()
+    names.put(I64Key { v: 7 }, String("seven"))
+    println("{}", names.get(I64Key { v: 7 }).unwrap())
+    return 0
+}
+```
+
+```output
+seven
+```
+
+## Your own type as a key
+
+```xlang
+from "std" import HashSet, println
+from "std/derive" import equality, hashKey
+
+@derive(equality, hashKey)
+struct Cell { x: i32, y: i32 }
+
+@entry fn main() -> i32 {
+    local seen = HashSet<Cell>()
+    seen.add(Cell { x: 1, y: 2 })
+    seen.add(Cell { x: 1, y: 2 })
+    println("{} {}", seen.length(), seen.contains(Cell { x: 1, y: 2 }))
+    return 0
+}
+```
+
+```output
+1 true
+```
+
+## In order: BTreeMap
+
+It takes a function that compares two keys: below 0, 0, or above 0.
+
+```xlang
+from "std" import BTreeMap, String, println
+
+fn compare(a: *i32, b: *i32) -> i32 { return *a - *b }
+
+@entry fn main() -> i32 {
+    local years = BTreeMap<i32, String>(compare)
+    years.put(1972, String("C"))
+    years.put(2009, String("Go"))
+    years.put(1985, String("C++"))
+    for entry in years { println("{} {}", *entry.0, entry.1) }
+    return 0
+}
+```
+
+```output
+1972 C
+1985 C++
+2009 Go
+```
+
+`firstKey()` and `lastKey()` give the ends.
+
+## Rules
+
+- `put` can move the entries. An address from `get` is wrong after it.
+- Do not add or remove while you walk through a map. Collect the keys first.
+- `HashMap` uses a random start for its hash, so nobody outside can choose keys that make it slow.
+
+## Related
+
+[Lists](/std/lists/), [reference](/std/reference/collections/)

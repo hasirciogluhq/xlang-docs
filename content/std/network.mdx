@@ -1,0 +1,92 @@
+---
+title: Sockets
+description: TCP and UDP in the standard library, with a server and a client in one program, and name lookup.
+---
+
+The standard library has sockets, addresses and DNS. HTTP, TLS and WebSocket are packages: see [HTTP](/packages/http/), [Web](/packages/web/), [Fetch](/packages/fetch/) and [TLS](/packages/tls/).
+
+## A server and a client
+
+```xlang
+from "std" import Result, String, println
+from "std/net" import NetError, SocketAddr, TcpListener, TcpStream, ipv4
+from "std/thread" import threadJoin, threadStart
+
+fn serve(arg: *void) {
+    local listener = arg as *TcpListener
+    switch listener.accept() {
+        case Result.Ok(pair) {
+            local text = String()
+            local n = pair.0.read(&text, 100)
+            text = text.toUpperAscii()
+            local sent = pair.0.writeAll(&text)
+        }
+        case Result.Err(e) { }
+    }
+}
+
+fn ask(at: SocketAddr) -> Result<String, NetError> {
+    local stream = TcpStream.connectTimeout(at, 2000)?
+    stream.setReadTimeout(2000)?
+    stream.writeAll(&String("hello"))?
+    local answer = String()
+    stream.read(&answer, 100)?
+    return Result.Ok(answer)
+}
+
+@entry fn main() -> i32 {
+    local listener = TcpListener.bind(SocketAddr.of(ipv4(0x7F000001), 0)).unwrap()
+    local thread = threadStart(serve, &listener as *void)
+    switch ask(listener.localAddr().unwrap()) {
+        case Result.Ok(text) { println("{}", &text) }
+        case Result.Err(e) { println("failed") }
+    }
+    threadJoin(thread)
+    return 0
+}
+```
+
+```output
+HELLO
+```
+
+- Port 0 lets the system choose; `localAddr()` says which one.
+- `0x7F000001` is 127.0.0.1. `parseIp(&text)` reads an address from text.
+- The sockets are closed when they are dropped.
+
+## Rules
+
+- `read` gives between 1 and `max` bytes, or 0 when the other side has closed. A message can come in pieces: read until it is complete.
+- `write` can write a part. `writeAll` writes everything.
+- Without a time limit `read` waits for ever. Set `setReadTimeout` for a peer you do not control.
+- `TcpStream.connectHost(&name, port, ms)` looks up the name and tries its addresses.
+
+## UDP
+
+```xlang
+from "std" import String, println
+from "std/net" import SocketAddr, UdpSocket, ipv4
+
+@entry fn main() -> i32 {
+    local here = SocketAddr.of(ipv4(0x7F000001), 0)
+    local a = UdpSocket.bind(here).unwrap()
+    local b = UdpSocket.bind(here).unwrap()
+    a.sendTo(&String("ping"), b.localAddr().unwrap()).unwrap()
+    local text = String()
+    local got = b.receiveFrom(&text, 100).unwrap()
+    println("{} {}", &text, got.len)
+    return 0
+}
+```
+
+```output
+ping 4
+```
+
+## Many connections
+
+A thread for each connection is fine for some hundreds. For more use [fibers](/packages/async/).
+
+## Related
+
+[reference](/std/reference/net/)

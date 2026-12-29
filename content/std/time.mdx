@@ -1,0 +1,58 @@
+---
+title: Time and dates
+description: The date now, how long something took, waiting, and dates as text.
+---
+
+## The date
+
+```xlang
+from "std" import String, format, println
+from "std/time" import DateTime, fromUnixSeconds, unixSeconds, daysInMonth
+
+@entry fn main() -> i32 {
+    local d = fromUnixSeconds(1767052800)
+    println("{}-{:02}-{:02} {:02}:{:02}", d.year, d.month, d.day, d.hour, d.minute)
+
+    d.day += 40
+    local later = fromUnixSeconds(unixSeconds(d))
+    println("{}-{:02}-{:02}", later.year, later.month, later.day)
+    println("{}", daysInMonth(2028, 2))
+    return 0
+}
+```
+
+```output
+2025-12-30 00:00
+2026-02-08
+29
+```
+
+A `DateTime` is in UTC. For now use `fromUnixSeconds(sysClockSeconds())`, with `sysClockSeconds` from `"std"`.
+
+## How long it took
+
+```xlang
+from "std" import println, sysMonotonicNanos
+from "std/thread" import sleepMs
+
+@entry fn main() -> i32 {
+    local start = sysMonotonicNanos()
+    sleepMs(20)
+    local ms = (sysMonotonicNanos() - start) / 1000000
+    println("{}", ms >= 20 && ms < 2000)
+    return 0
+}
+```
+
+```output
+true
+```
+
+| Clock | For |
+| --- | --- |
+| `sysMonotonicNanos()` | durations; never goes back |
+| `sysClockSeconds()`, `sysClockNanos()` | the date; can jump when the system sets its clock |
+
+## As text
+
+`parseRfc3339` and `formatRfc3339` read and write `2026-01-02T03:04:05Z`. The [reference](/std/reference/time/) has time zones. Durations such as "2 hours" are in the package `xl-ms`, repeated jobs in `xl-cron`.

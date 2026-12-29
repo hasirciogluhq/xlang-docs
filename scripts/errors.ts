@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CONTENT, ROOT } from "../src/build/content.ts";
 
-const ENTRY = /DiagnosticInfo \{ code: ("(?:[^"\\]|\\.)*"), severity: (\d), title: ("(?:[^"\\]|\\.)*"), explanation: ("(?:[^"\\]|\\.)*")/g;
+const ENTRY = /DiagnosticInfo \{ code: ("(?:[^"\\]|\\.)*"), ?severity: (\d), title: ("(?:[^"\\]|\\.)*"), explanation: ("(?:[^"\\]|\\.)*")/g;
 
 const prose = (text: string) =>
   text

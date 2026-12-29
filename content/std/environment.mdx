@@ -1,0 +1,54 @@
+---
+title: Environment variables
+description: Read variables with a type and a default, and find the folders for settings, caches and data.
+---
+
+```xlang
+from "std" import Result, String, println
+from "std/os" import env
+
+@entry fn main() -> i32 {
+    local host = env.getOr(&String("DOCS_HOST"), String("localhost"))
+    println("{}", &host)
+
+    local port = env.read(&String("DOCS_PORT")).withDefault(String("8080")).toIntIn(1, 65535)
+    switch port {
+        case Result.Ok(n) { println("{}", n) }
+        case Result.Err(why) { println("DOCS_PORT is wrong") }
+    }
+    return 0
+}
+```
+
+```output
+localhost
+8080
+```
+
+| Function | Gives |
+| --- | --- |
+| `env.get(&name)` | `Option<String>`; `None` when it is not set |
+| `env.getOr(&name, fallback)` | `String` |
+| `env.has(&name)` | `bool` |
+| `env.read(&name)` | a value for `toBool()`, `toInt()`, `toIntIn(a, b)`, `toFloat()`, `toList(",")`, `toPaths()` |
+| `env.set(&name, &value)`, `env.remove(&name)` | change it for this process and those it starts |
+| `env.expand(&text)` | `$NAME` and `${NAME:-default}` replaced |
+
+| Folder | |
+| --- | --- |
+| `env.homeDir()` | of the user |
+| `env.configDir()` | for settings |
+| `env.cacheDir()` | for caches |
+| `env.dataDir()` | for data |
+| `env.tempDir()` | for temporary files |
+
+They follow the habits of each system, for example `~/Library/Application Support` on macOS and `APPDATA` on Windows.
+
+## Rules
+
+- Change variables before you start threads. Another thread can be reading them.
+- Files named `.env` are read by the package `xl-env`.
+
+## Related
+
+[Processes](/std/processes/), [reference](/std/reference/os/)

@@ -1,0 +1,73 @@
+---
+title: Find and install packages
+description: What the package registry is, how to find a package, judge it, install it and use it.
+---
+
+The [registry](https://xl-packages.hasircioglu.workers.dev) is an index of packages for xlang. It stores **no code**: a package is a public GitHub repository, and `xl` downloads it from there. The index knows each version, its commit, license, dependencies and known vulnerabilities.
+
+## From nothing to a working program
+
+```bash
+xl search terminal color
+xl pkg info github.com/hasirciogluhq/xl-color
+xl new hello
+cd hello
+xl pkg install github.com/hasirciogluhq/xl-color
+```
+
+`src/main.xl`:
+
+```xlang norun
+from "std" import println
+from "github.com/hasirciogluhq/xl-color" import red
+
+@entry fn main() -> i32 {
+    println("{}", red("careful"))
+    return 0
+}
+```
+
+```bash
+xl run
+```
+
+## Three ways to search
+
+| Where | How |
+| --- | --- |
+| Terminal | [`xl search WORDS`](/xl/search/) |
+| Browser | [the website](https://xl-packages.hasircioglu.workers.dev/search) |
+| Program or AI | [API and MCP](/registry/api/) |
+
+## Names
+
+| | Example | |
+| --- | --- | --- |
+| Address | `github.com/user/xl-color` | always works, also for packages that are not in the registry |
+| [Short name](/registry/names/) | `color` | only when the owner claimed one. For `xl pkg install`; in `xlang.toml` and in `import` stands the address |
+
+## Judge a package
+
+The page of a package, and `xl pkg info`, show:
+
+| Look at | Why |
+| --- | --- |
+| Security | known vulnerabilities of this version |
+| Trusted | the version came from the workflow of the repository itself: see [Publish](/registry/publish/) |
+| License | whether you may use it |
+| Dependencies | what else comes with it |
+| Dependents | who else uses it |
+| Last release | whether somebody still looks after it |
+| Files | the source of exactly this version |
+
+Being in the registry is not a recommendation. The checks are automatic, and nobody has read the code for you.
+
+## What is safe about it
+
+- `xlang.lock` holds the commit of each version. The same commit is installed on every machine.
+- A tag that moves is noticed: `xl` refuses the new commit.
+- When the registry is not reachable, installing still works.
+
+## Next
+
+[xl pkg](/xl/packages/), [Publish your own](/registry/publish/), [All packages](/packages/)

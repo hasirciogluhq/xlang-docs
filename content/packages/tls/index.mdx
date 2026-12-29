@@ -1,0 +1,116 @@
+---
+title: TLS
+description: Encrypted connections with xl-xls - client, server, own certificate authorities, client certificates, and TLS in a kernel.
+---
+
+<Package name="xl-xls" />
+
+TLS 1.3 and 1.2, written in xlang. No library of the system is linked. [Fetch](/packages/fetch/), [Web](/packages/web/) and [Async](/packages/async/) use it already: take it directly for a protocol of your own.
+
+```bash
+xl pkg install github.com/hasirciogluhq/xl-xls
+```
+
+## Client
+
+```xlang norun
+from "std" import fromC, println
+from "github.com/hasirciogluhq/xl-xls" import TLS_OK, TlsConn, tlsClose, tlsConnectHost, tlsErrorText, tlsRead, tlsWrite
+
+@entry fn main() -> i32 {
+    local c = TlsConn { }
+    local r = tlsConnectHost(&c, "example.com", 443)
+    if r != TLS_OK {
+        println("{}", fromC(tlsErrorText(r)))
+        return 1
+    }
+    defer tlsClose(&c)
+    local request = "GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n"
+    tlsWrite(&c, request.ptr, request.len)
+    local buf: [u8; 4096] = [0; 4096]
+    println("{} bytes", tlsRead(&c, &buf[0], buf.len))
+    return 0
+}
+```
+
+The certificate is checked against the roots of the system, and the name against the certificate. Nothing turns that off.
+
+## Server
+
+```xlang norun
+from "std" import println
+from "github.com/hasirciogluhq/xl-xls" import TLS_OK, TlsConn, TlsCredentials, tlsAccept, tlsClose, tlsListen, tlsLoadCredentials, tlsWrite
+
+@entry fn main() -> i32 {
+    local credentials = TlsCredentials { }
+    if tlsLoadCredentials(&credentials, "server.crt", "server.key") != TLS_OK {
+        println("cannot read the certificate")
+        return 1
+    }
+    local listener = tlsListen(0, 8443)
+    while true {
+        local c = TlsConn { }
+        if tlsAccept(listener, &credentials, &c) == TLS_OK {
+            tlsWrite(&c, "hello\n", 6)
+            tlsClose(&c)
+        }
+    }
+    return 0
+}
+```
+
+For a test certificate:
+
+```bash
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 \
+    -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout server.key -out server.crt
+```
+
+## Choices
+
+The functions that end in `With` take a `TlsClientConfig` or a `TlsServerConfig`:
+
+| You want | Set |
+| --- | --- |
+| ALPN, such as `h2` | `config.protocols.push(String("h2"))`; the choice is `tlsProtocol(&c)` |
+| your own certificate authority | `config.roots = &roots`, or `trustSetBundlePem` for the whole program |
+| a client that shows a certificate | client: `credentials`; server: `clientRoots` |
+| several names on one server | `credentials.push` for each |
+| faster second connections | client: `session`; server: `tickets` |
+| to refuse withdrawn certificates | `revocation` with a `RevocationList` |
+
+## Over another stream
+
+`tlsClientOver` and `tlsServerOver` run on anything with `read` and `write` (`TlsTransport`): a connection that begins in plain text, or memory.
+
+## In a kernel
+
+The same code runs without a system. The kernel gives pages, randomness and a clock:
+
+```xlang fragment
+bareSetPages(map, unmap)          // from "std/sys"
+bareSetEntropy(seed)              // without it every handshake fails
+bareSetClock(now)                 // certificates have dates
+trustSetBundlePem(roots, length)
+```
+
+The repository has [a whole kernel](https://github.com/hasirciogluhq/xl-xls/blob/main/test/e2e/bare/x86_64.xl) in which a client and a server talk to each other.
+
+## What is supported
+
+| | |
+| --- | --- |
+| Ciphers | ChaCha20-Poly1305, AES-128-GCM, AES-256-GCM |
+| Key exchange | X25519MLKEM768, X25519, P-256, P-384 |
+| Certificates | ECDSA, Ed25519, RSA from 2048 bits |
+| Never | SSL 3, TLS 1.0 and 1.1, CBC, RC4, renegotiation |
+
+## Limits
+
+- The private-key operations of RSA and ECDSA and the AES of the standard library do not take a constant time. An attacker on the same machine who measures precisely could use that.
+- A withdrawn certificate is accepted unless you set `revocation`.
+- Own keys of Ed25519 are not supported yet.
+
+## Related
+
+[All names](/packages/tls/reference/), [Cryptography](/std/crypto/)

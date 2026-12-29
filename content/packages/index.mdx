@@ -1,0 +1,22 @@
+---
+title: All packages
+description: Every xlang package in the registry, by what it is for.
+---
+
+A package is a git repository with an `xlang.toml`. Nothing here is part of the compiler or the standard library: add what you need to a [project](/start/first-project/).
+
+```bash
+xl pkg install github.com/hasirciogluhq/xl-fetch
+```
+
+Then import it by the same address:
+
+```xlang fragment
+from "github.com/hasirciogluhq/xl-fetch" import get
+```
+
+`xl search WORD` searches from the terminal. The [Registry](/registry/) pages explain versions, short names and publishing.
+
+## The list
+
+<PackageList />

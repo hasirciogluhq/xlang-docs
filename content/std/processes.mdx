@@ -1,0 +1,81 @@
+---
+title: Processes
+description: Start other programs, read their output, feed them, and stop them.
+---
+
+## Run a program and read what it prints
+
+```xlang
+from "std" import Option, String, println
+from "std/os/process" import Command
+
+@entry fn main() -> i32 {
+    local cmd = Command(String("git"))
+    cmd.arg(String("--version"))
+    switch cmd.output() {
+        case Option.Some(e) {
+            println("cannot start it")
+            return 1
+        }
+        case Option.None { }
+    }
+    println("{} {}", cmd.status.success, cmd.outText.startsWith("git version"))
+    return 0
+}
+```
+
+```output
+true true
+```
+
+A function that starts something returns `Option<ProcessError>`: `None` means that it worked.
+
+## Three ways
+
+| Method | Output of the program |
+| --- | --- |
+| `run()` | goes where yours goes; waits for the end |
+| `output()` | is collected in `outText` and `errText`; waits |
+| `start()` | returns at once; later `wait()`, `tryWait()`, `terminate()` or `kill()` |
+
+After the end `cmd.status` has `code`, `signal` and `success`.
+
+## Settings
+
+| Method | Meaning |
+| --- | --- |
+| `arg(a)` | one argument. It is never split and no shell sees it |
+| `env(name, value)`, `clearEnv()` | variables |
+| `cwd(path)` | its folder |
+| `stdin(mode)`, `stdout(mode)`, `stderr(mode)` | `Stdio.Inherit`, `Stdio.Piped`, `Stdio.Null` |
+| `redirect(path)` | output to a file |
+
+## Feed a program
+
+```xlang norun
+from "std" import String, println
+from "std/os/process" import Command, Stdio
+
+@entry fn main() -> i32 {
+    local cmd = Command(String("sort"))
+    cmd.stdin(Stdio.Piped)
+    cmd.stdout(Stdio.Piped)
+    if cmd.start().isSome() { return 1 }
+    cmd.inPipe.write(&String("b\na\n"))
+    cmd.inPipe.close()
+    println("{}", cmd.outPipe.readAll().trim())
+    return cmd.wait().success ? 0 : 1
+}
+```
+
+Close `inPipe`, or the program waits for more.
+
+## Rules
+
+- Put text from outside into its own `arg`. Do not build a line for `sh -c` from it.
+- A name without a separator is looked up in `PATH`.
+- Dropping a `Command` whose program still runs ends the program; call `release()` to let it go on.
+
+## Related
+
+[Environment](/std/environment/), [reference](/std/reference/os/)

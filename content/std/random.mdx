@@ -1,0 +1,80 @@
+---
+title: Random numbers and ids
+description: Numbers nobody can guess, numbers that repeat for a test, and UUIDs.
+---
+
+| You want | Take |
+| --- | --- |
+| keys, tokens, passwords | `randomBytes`, `randomU64`, `randomBelowU64` |
+| a game, a simulation, a test that repeats | `Xoshiro256` with a start value |
+| ids | `uuidV4`, `uuidV7`, `nanoid`, `ulid` |
+
+## That repeats
+
+```xlang
+from "std" import println
+from "std/random" import Xoshiro256
+
+@entry fn main() -> i32 {
+    local a = Xoshiro256(42)
+    local b = Xoshiro256(42)
+    println("{}", a.next() == b.next())
+    local dice = a.between(1, 6)
+    println("{}", dice >= 1 && dice <= 6)
+    return 0
+}
+```
+
+```output
+true
+true
+```
+
+## That nobody can guess
+
+```xlang
+from "std" import println
+from "std/random" import nanoid, randomBelowU64
+
+@entry fn main() -> i32 {
+    println("{}", randomBelowU64(10) < 10)
+    println("{}", nanoid(21, "0123456789abcdefghijklmnopqrstuvwxyz").length())
+    return 0
+}
+```
+
+```output
+true
+21
+```
+
+## UUID
+
+```xlang
+from "std" import String, println
+from "std/random" import uuidString, uuidV4
+
+fn newId() -> String {
+    local raw: [u8; 16] = [0; 16]
+    uuidV4(&raw[0])
+    local text = String(36, b' ')
+    uuidString(&raw[0], text.cstr())
+    return text
+}
+
+@entry fn main() -> i32 {
+    local id = newId()
+    println("{} {}", id.length(), id.at(14) == b'4')
+    return 0
+}
+```
+
+```output
+36 true
+```
+
+`uuidV7(&raw[0], unixMillis)` begins with the time, so newer ids sort behind older ones. That suits a database.
+
+## Related
+
+[Cryptography](/std/crypto/), [reference](/std/reference/random/)

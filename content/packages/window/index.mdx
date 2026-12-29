@@ -1,0 +1,111 @@
+---
+title: Window
+description: Windows, keyboard, mouse, menus, tray icons, dialogs and the clipboard with xl-window on macOS, Windows and Linux.
+---
+
+<Package name="xl-window" />
+
+xl-window opens windows and tells what happens in them. It does not draw: a renderer (Metal, Vulkan, OpenGL, or your own pixels) uses the native handle of the window. The types follow winit of Rust.
+
+```bash
+xl pkg install github.com/hasirciogluhq/xl-window
+```
+
+## A window
+
+```xlang norun
+from "std" import Option, Result, String
+from "github.com/hasirciogluhq/xl-window" import ActiveEventLoop, ApplicationHandler, EventLoop, Window, WindowEvent, WindowId,
+    logical, windowAttributes
+
+class App : ApplicationHandler {
+    window: *Window
+
+    override fn resumed(self, el: *ActiveEventLoop) {
+        local attrs = windowAttributes()
+        attrs.title = String("hello")
+        attrs.innerSize = Option.Some(logical(800.0, 600.0))
+        switch el.createWindow(&attrs) {
+            case Result.Ok(w) { self.window = w }
+            case Result.Err(e) { el.exit() }
+        }
+    }
+
+    override fn windowEvent(self, el: *ActiveEventLoop, id: WindowId, ev: *WindowEvent) {
+        switch *ev {
+            case WindowEvent.CloseRequested { el.exit() }
+            case WindowEvent.RedrawRequested { }        // draw here
+            default { }
+        }
+    }
+
+    override fn exiting(self, el: *ActiveEventLoop) {
+        if self.window != nil { delete self.window }
+        self.window = nil
+    }
+}
+
+@entry fn main() -> i32 {
+    local el = EventLoop()
+    local app = new App()
+    defer delete app
+    return el.runApp(app as *ApplicationHandler)
+}
+```
+
+`runApp` calls the methods of your class. Override those you need.
+
+## A loop of your own
+
+A game asks for the events itself:
+
+```xlang fragment
+while true {
+    while true {
+        switch el.pollEvent() {
+            case Option.Some(ev) {
+                switch ev {
+                    case Event.Window(id, windowEvent) { handle(id, &windowEvent) }
+                    case Event.ExitRequested { return }
+                    default { }
+                }
+            }
+            case Option.None { break }
+        }
+    }
+    step()
+}
+```
+
+`waitEvent(timeoutNanos)` waits for one instead.
+
+## What there is
+
+| | macOS | Windows | Linux (X11) |
+| --- | --- | --- | --- |
+| Windows, keyboard, mouse, monitors | yes | yes | yes |
+| Menus | yes | yes | no |
+| Tray icon | yes | yes | no |
+| Dialogs: message, open, save | yes | yes | no |
+| Notifications | from an app bundle | yes | no |
+| Clipboard | text, images, files | text, images, files | text, files (read) |
+| Global shortcuts | yes | yes | yes |
+| Gamepads, pen | no | yes | no |
+
+What a system does not have returns `false`, `None` or an error with `isUnsupported()`.
+
+## Build
+
+- macOS programs are built on a Mac.
+- Linux needs libX11: `xl build --crt dynamic --link-arg -lX11`. There is no Wayland backend.
+- Windows programs can be built anywhere: `xl build --target x86_64-pc-windows-msvc`.
+
+## Rules
+
+- Sizes in events are physical pixels from the top left. `logical(w, h)` is a size that follows the scale of the screen.
+- `switch *ev` lends what is in the event. Text that you keep needs `clone()`.
+- Create windows and call the library on the main thread.
+
+## Related
+
+[All names](/packages/window/reference/), [examples: menus, tray, input, several windows](https://github.com/hasirciogluhq/xl-window/tree/main/examples)

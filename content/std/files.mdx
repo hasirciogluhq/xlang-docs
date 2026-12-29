@@ -1,0 +1,143 @@
+---
+title: Files and folders
+description: Read, write, list, copy and delete files, read line by line, and know when something failed.
+---
+
+## Smallest example
+
+```xlang
+from "std" import String, files, fsReadAllString, fsWrite, println
+
+@entry fn main() -> i32 {
+    if !fsWrite("note.txt", "first\nsecond\n") { return 1 }
+    local text = fsReadAllString("note.txt")
+    println("{} bytes, {} lines", text.length(), text.lines().length())
+    files.removeFile(&String("note.txt"))
+    return 0
+}
+```
+
+```output
+13 bytes, 2 lines
+```
+
+## Two groups of functions
+
+| Functions | Take the path as | Example |
+| --- | --- | --- |
+| `fs...` | an address of text with a 0 at its end: a literal, or `path.cstr()` | `fsReadAllString(path.cstr())` |
+| `files...` | `*String` | `files.exists(&path)` |
+
+| Function | Does | Failed when |
+| --- | --- | --- |
+| `fsReadAllString(p) -> String` | reads a whole file | empty: look with `files.exists` whether it is there |
+| `fsWrite(p, text) -> bool` | writes a new file, or replaces one | `false` |
+| `fsAppend(p, text) -> bool` | adds at the end | `false` |
+| `files.exists(&p)`, `files.isDir(&p)` | | |
+| `files.listDir(&p) -> Vec<String>` | the names in a folder | empty |
+| `files.makeDirAll(&p)` | makes a folder and those above it | `false` |
+| `files.removeFile(&p)`, `files.removeDir(&p)` | a folder must be empty | `false` |
+| `files.removeAll(&p)` | a folder with all in it | `false` |
+| `files.rename(&a, &b)` | moves on one disk, replaces `b` | `false` |
+| `files.currentDir()`, `files.absolute(&p)` | | empty |
+| `fsStat(p) -> FileStat` | size, times, kind | `.ok` is `false` |
+
+## Line by line
+
+For a large file, or input that does not end:
+
+```xlang
+from "std" import Option, Stream, String, files, fsOpenRead, fsWrite, println
+
+@entry fn main() -> i32 {
+    fsWrite("log.txt", "ok a\nerror b\nok c\nerror d\n")
+    local fd = fsOpenRead("log.txt")
+    if fd < 0 {
+        println("cannot open")
+        return 1
+    }
+    local reader = Stream(fd, true)
+    local errors = 0
+    while true {
+        switch reader.readLine() {
+            case Option.Some(line) { if line.startsWith("error") { errors += 1 } }
+            case Option.None { break }
+        }
+    }
+    reader.close()
+    println("{} errors", errors)
+    files.removeFile(&String("log.txt"))
+    return 0
+}
+```
+
+```output
+2 errors
+```
+
+`Stream(fd, true)` owns the file and closes it when it is dropped.
+
+## Walk through a folder
+
+```xlang
+from "std" import String, files, format, fsWrite, println
+
+fn countFiles(folder: *String) -> i32 {
+    local count = 0
+    for name in files.listDir(folder) {
+        local path = format("{}/{}", folder, name)
+        if files.isDir(&path) && !files.isSymlink(&path) { count += countFiles(&path) }
+        else { count += 1 }
+    }
+    return count
+}
+
+@entry fn main() -> i32 {
+    files.makeDirAll(&String("tree/deep"))
+    fsWrite("tree/a.txt", "a")
+    fsWrite("tree/deep/b.txt", "b")
+    println("{}", countFiles(&String("tree")))
+    files.removeAll(&String("tree"))
+    return 0
+}
+```
+
+```output
+2
+```
+
+## Replace a file safely
+
+Write a file beside it, then rename. A reader sees the old one or the new one, never a half:
+
+```xlang
+from "std" import String, files, format, fsReadAllString, fsWrite, println
+
+fn save(path: *String, text: str) -> bool {
+    local part = format("{}.part", path)
+    return fsWrite(part.cstr(), text) && files.rename(&part, path)
+}
+
+@entry fn main() -> i32 {
+    local path = String("settings.txt")
+    println("{}", save(&path, "on"))
+    println("{}", fsReadAllString(path.cstr()))
+    files.removeFile(&path)
+    return 0
+}
+```
+
+```output
+true
+on
+```
+
+## Rules
+
+- Paths take `/` on Windows too.
+- A file can hold any bytes. Test with `utf8Valid(&text)` before you treat it as text from people.
+- These functions wait until the disk answers. In fibers use the ones of [Async](/packages/async/).
+
+## Related
+
+[Input and output](/std/input/), [reference](/std/reference/io/)

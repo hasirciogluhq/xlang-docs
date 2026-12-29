@@ -1,0 +1,95 @@
+---
+title: Compression
+description: gzip, zlib and DEFLATE with xl-compress - whole texts, streams, levels and limits.
+---
+
+<Package name="xl-compress" />
+
+```bash
+xl pkg install github.com/hasirciogluhq/xl-compress
+```
+
+## A whole text
+
+```xlang
+from "std" import Result, String, println
+from "github.com/hasirciogluhq/xl-compress" import gunzip, gzip
+
+@entry fn main() -> i32 {
+    local data = String("hello ").repeat(1000)
+    local packed = gzip(&data, 6)
+    println("{} -> smaller than 100: {}", data.length(), packed.length() < 100)
+
+    switch gunzip(&packed, 1024 * 1024) {
+        case Result.Ok(text) { println("{}", text.equals(&data)) }
+        case Result.Err(error) { println("damaged") }
+    }
+    println("{}", gunzip(&packed, 100).isErr())
+    return 0
+}
+```
+
+```output
+6000 -> smaller than 100: true
+true
+true
+```
+
+The level goes from 0 (none) to 9 (smallest). The second value of `gunzip` is the largest result it may make: a small file can hold gigabytes of zeros.
+
+| Format | Pack | Unpack |
+| --- | --- | --- |
+| gzip | `gzip(&data, level)` | `gunzip(&data, limit)` |
+| zlib | `zlibCompress(&data, level)` | `zlibDecompress(&data, limit)` |
+| DEFLATE | `deflate(&data, level)` | `inflate(&data, limit)` |
+
+## In pieces
+
+For data that does not fit into memory, or that arrives over a network:
+
+```xlang
+from "std" import Option, Result, String, println
+from "github.com/hasirciogluhq/xl-compress" import Format, Inflater, gzip, inflateSettings, Status
+
+@entry fn main() -> i32 {
+    local packed = gzip(&String("one two three ").repeat(500), 6)
+    local inflater = Inflater(inflateSettings(Format.Gzip))
+    local out = String()
+    local total: usize = 0
+    local at: usize = 0
+    while at < packed.length() {
+        local end = at + 16 < packed.length() ? at + 16 : packed.length()
+        switch inflater.read(packed.asStr()[at..end], &out, 1024) {
+            case Result.Ok(step) {
+                at += step.used
+                total += out.length()       // use `out` here
+                out.clear()
+                if step.status == Status.Done { break }
+            }
+            case Result.Err(error) { return 1 }
+        }
+    }
+    println("{} {}", total, inflater.finish().isNone())
+    return 0
+}
+```
+
+```output
+7000 true
+```
+
+- `step.used` is how much of the input was taken. Give the rest again.
+- `finish()` returns an error when the data ended too early.
+- `Deflater` packs in the same way, with `Flush.Finish` for the last piece.
+
+## Speed
+
+On Apple silicon it packs source text at 50 MB/s and unpacks it at 813 MB/s, with a size equal to that of zlib within 0.1 %. zlib 1.2.12 reaches 57 and 1431 MB/s. These figures are from the [readme](https://github.com/hasirciogluhq/xl-compress).
+
+## Not there
+
+zstd and Brotli. For tar and zip files take the package `xl-archive`.
+
+## Related
+
+[All names](/packages/compression/reference/)

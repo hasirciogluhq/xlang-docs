@@ -1,9 +1,3 @@
-/packages/
-/packages/async/
-/registry/
-/registry/api/
-/registry/names/
-/registry/publish/
 /guides/build/
 /guides/c/
 /guides/cpp/

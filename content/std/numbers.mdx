@@ -1,0 +1,32 @@
+---
+title: Mathematics
+description: Roots, powers, trigonometry, rounding and large numbers.
+---
+
+The types themselves are in [Numbers](/language/numbers/).
+
+```xlang
+import * as math from "std/math"
+from "std" import println
+
+@entry fn main() -> i32 {
+    println("{:.4}", math.sqrt(2.0))
+    println("{:.4}", math.pow(2.0, 0.5))
+    println("{:.4}", math.sin(math.MATH_PI / 2.0))
+    println("{} {}", math.floor(2.7), math.ceil(2.1))
+    return 0
+}
+```
+
+```output
+1.4142
+1.4142
+1.0000
+2.0 3.0
+```
+
+The parameters are `f64`. Convert others with `as`: `math.sqrt(n as f64)`.
+
+## All names
+
+The [reference](/std/reference/math/) lists every function with its precision: roots, logarithms, trigonometry, vectors, matrices, statistics, primes and `BigInt`.

@@ -1,0 +1,201 @@
+---
+title: Async
+description: Fibers with xl-fiber - thousands of tasks in one thread, channels, timers, sockets and cancellation, without async and await.
+---
+
+<Package name="xl-fiber" />
+
+A **fiber** is a task with its own stack. When it waits for a socket or a timer, another fiber runs. The code of a fiber looks like code that blocks: the language has no `async` and no `await`, and any function can wait.
+
+```bash
+xl pkg install github.com/hasirciogluhq/xl-fiber
+```
+
+## Smallest example
+
+```xlang
+from "std" import println
+from "github.com/hasirciogluhq/xl-fiber" import FiberContext
+
+@entry fn main() -> i32 {
+    local ctx = FiberContext()
+    ctx.spawn(|| {
+        ctx.sleepFor(20)
+        println("second")
+    })
+    ctx.spawn(|| {
+        println("first")
+    })
+    ctx.run()
+    return 0
+}
+```
+
+```output
+first
+second
+```
+
+`FiberContext` runs the fibers of one thread. `spawn` adds one, `run` works until all are done. Calls that wait, such as `sleepFor`, belong inside a fiber.
+
+## Pass values: Channel
+
+```xlang
+from "std" import println
+from "github.com/hasirciogluhq/xl-fiber" import Channel, FiberContext
+
+@entry fn main() -> i32 {
+    local ctx = FiberContext()
+    local numbers = Channel<i64>(&ctx, 4)
+    ctx.spawn(|| {
+        for i in 1..=100 { numbers.send(i) }
+        numbers.close()
+    })
+    ctx.spawn(|| {
+        local total: i64 = 0
+        for n in numbers { total += n }
+        println("{}", total)
+    })
+    ctx.run()
+    return 0
+}
+```
+
+```output
+5050
+```
+
+The channel holds 4 values. `send` waits while it is full, the `for` waits while it is empty and ends after `close`.
+
+## A result, a group, a time limit
+
+```xlang
+from "std" import println
+from "github.com/hasirciogluhq/xl-fiber" import FiberContext, Future, TaskGroup
+
+@entry fn main() -> i32 {
+    local ctx = FiberContext()
+    ctx.spawn(|| {
+        local answer = Future<i64>(&ctx)
+        answer.spawn(|| {
+            ctx.sleepFor(5)
+            return 42 as i64
+        })
+        println("{}", answer.get().unwrap())
+
+        local done = 0
+        local group = TaskGroup(&ctx)
+        for i in 0..10 {
+            group.spawn(|| {
+                ctx.sleepFor(1)
+                done += 1
+            })
+        }
+        group.wait()
+        println("{} done", done)
+
+        if !ctx.timeout(10, || { ctx.sleepFor(60000) }) { println("too slow") }
+    })
+    ctx.run()
+    return 0
+}
+```
+
+```output
+42
+10 done
+too slow
+```
+
+| Type | For |
+| --- | --- |
+| `Future<T>` | one result of a task |
+| `TaskGroup` | tasks that are waited for together, and end together |
+| `ctx.timeout(ms, f)` | `false` when `f` did not end in time; its waits end |
+| `Task.cancel()` | ends the waits of one task |
+
+## Sockets
+
+An echo server and a client in one thread:
+
+```xlang
+from "std" import String, println
+from "github.com/hasirciogluhq/xl-fiber" import FiberContext, connectTcp, listenTcp
+
+@entry fn main() -> i32 {
+    local ctx = FiberContext()
+    ctx.spawn(|| {
+        local listener = listenTcp(&ctx, String("127.0.0.1"), 47811).unwrap()
+        ctx.spawn(|| {
+            local client = connectTcp(&ctx, String("127.0.0.1"), 47811).unwrap()
+            client.write("hello\n")
+            println("got {}", client.readLine(1000).unwrap().unwrap())
+        })
+        local peer = listener.accept().unwrap()
+        local line = peer.readLine(1000).unwrap().unwrap()
+        line.append("\n")
+        peer.write(&line)
+        ctx.sleepFor(50)
+    })
+    ctx.run()
+    return 0
+}
+```
+
+```output
+got hello
+```
+
+`readLine(max)` gives a `Result` with an `Option`: an error, no more lines, or a line of at most `max` bytes. A real program handles all three instead of `unwrap`.
+
+`connectTls` and `listenTls` do the same with encryption.
+
+## Several threads
+
+`Runtime(n)` has a `FiberContext` on each of `n` threads. A task stays on its thread.
+
+```xlang
+from "std" import println
+from "github.com/hasirciogluhq/xl-fiber" import FiberContext, Runtime
+
+@entry fn main() -> i32 {
+    local rt = Runtime(4)
+    local count: i64 = 0
+    local n = &count
+    for i in 0..1000 {
+        rt.spawn(move |c: *FiberContext| {
+            c.sleepFor(1)
+            __builtin_atomicAdd(n, 1, MemoryOrder.relaxed)
+        })
+    }
+    rt.wait()
+    println("{}", count)
+    return 0
+}
+```
+
+```output
+1000
+```
+
+## What there is
+
+| Part | Names |
+| --- | --- |
+| Tasks | `FiberContext`, `Runtime`, `TaskGroup`, `Future<T>` |
+| Values between fibers | `Channel<T>`, `Oneshot<T>`, `Broadcast<T>`, `Watch<T>`; between threads `SharedChannel<T>` |
+| Order | `Mutex`, `RwLock`, `Semaphore`, `Event`, `Notify`, `WaitGroup`, `Barrier`, `Interval` |
+| Network | `TcpListener`, `TcpStream`, `TlsListener`, `TlsStream`, `UdpSocket`, `UnixListener`, `UnixStream` |
+| Calls that block | `blocking(&ctx, f)` runs them on other threads |
+
+## Rules
+
+- A closure `||` uses the variables around it. When the fiber can outlive them, write `move ||` and give it pointers.
+- A fiber that computes for long holds up all others of its thread. Call `yieldNow()`, or use `blocking`.
+- `Channel`, `Mutex` and the others belong to one `FiberContext`. The `Mutex` here is not the one of `std/thread`.
+- A stack is 256 KiB and does not grow. No large arrays in a fiber, no deep recursion.
+- The macOS code is tested by hand, not in CI.
+
+## Related
+
+[All names](/packages/async/reference/), [Threads](/std/threads/), [Web](/packages/web/)

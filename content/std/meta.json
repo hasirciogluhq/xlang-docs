@@ -1,6 +1,10 @@
 {
   "groups": [
     { "title": "Standard library", "pages": ["index"] },
+    { "title": "Data", "pages": ["lists", "maps", "text", "sharing", "numbers"] },
+    { "title": "The system", "pages": ["files", "input", "processes", "environment", "time"] },
+    { "title": "More at once", "pages": ["threads", "network"] },
+    { "title": "Formats and safety", "pages": ["json", "encoding", "regex", "random", "crypto"] },
     { "title": "Reference", "pages": ["reference/*"] }
   ]
 }

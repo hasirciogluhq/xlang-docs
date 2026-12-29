@@ -1,0 +1,100 @@
+---
+title: CI and releases
+description: Test each push on GitHub, and release programs for every system from commit messages.
+---
+
+```sh
+xl new hello --ci       # a new program with workflows
+xl new shapes lib --ci  # a new library
+xl init --ci            # adds them to a project that exists
+```
+
+Then, once per repository on GitHub: Settings, Actions, General, turn on "Allow GitHub Actions to create and approve pull requests".
+
+## Making a release
+
+1. Write commit messages as [Conventional Commits](https://www.conventionalcommits.org/): `fix: ...` raises the last number of the version, `feat: ...` the middle one.
+2. After each push to `main` a pull request with the next version and the list of changes is kept up to date.
+3. Merge it. That makes the tag and the release.
+
+A library is then released: `xl pkg install` takes the tag. A program is tested on the tag, built for every system, and gets these files:
+
+```text
+hello_1.2.0_linux_amd64.tar.gz
+hello_1.2.0_linux_arm64.tar.gz
+hello_1.2.0_windows_amd64.zip
+hello_1.2.0_darwin_arm64.tar.gz
+checksums.txt
+```
+
+The release stays a draft until all files are there.
+
+4. To list the release in the [package index](/registry/publish/), run `gh workflow run publish.yml --ref v1.2.0`. A tag that you push yourself is listed without this. GitHub starts no workflow for a tag that another workflow made.
+
+## The test workflow
+
+```yaml title=".github/workflows/ci.yml"
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    uses: hasirciogluhq/xlang/.github/workflows/xl-ci.yml@ci-v0
+    with:
+      runners: '["ubuntu-24.04", "windows-2025", "macos-15"]'
+      run: |
+        xl fmt --check
+        xl test
+```
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `run` | `xl test` | the commands, in Bash |
+| `runners` | Linux x86-64 and arm64, Windows | the machines, as a JSON list |
+| `working-directory` | `.` | the folder of the project |
+| `xl-version` `xlc-version` `std-version` | the newest | certain versions |
+
+## The release workflow
+
+```yaml title=".github/workflows/release.yml"
+name: release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+jobs:
+  release:
+    uses: hasirciogluhq/xlang/.github/workflows/xl-release.yml@ci-v0
+    with:
+      entry: src/main.xl
+      targets: linux-amd64 windows-amd64 darwin-arm64
+      flags: |
+        -O3
+        -DappVersion="{version}"
+```
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `entry` | none | the file with `main`; leave it out for a library |
+| `name` | the name of the repository | the name of the program |
+| `targets` | `linux-amd64 linux-arm64 windows-amd64 darwin-amd64 darwin-arm64` | also `windows-arm64` |
+| `flags` | `-O2` | options of `xl build`, one per line |
+| `files` | `README.md`, `LICENSE` | what goes beside the program |
+| `test` | `xl test` | must pass before the build |
+| `tag` | none | builds a tag that exists again |
+| `dry-run` | `false` | does all but the release |
+
+With `-DappVersion="{version}"` the program can print its version: the name `appVersion` is then a text in the code.
+
+One machine builds all targets.
+
+## Without these workflows
+
+Any CI can do it: [install](/start/install/) `xl`, then `xl pkg install`, `xl test` and `xl build -O3 --target=...`.

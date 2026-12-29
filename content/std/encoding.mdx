@@ -1,0 +1,76 @@
+---
+title: Other formats
+description: base64, hex, CSV, TOML and the binary formats of the standard library.
+---
+
+Many of these functions take an address and a length, and write to memory of the caller. Their `...Len` function says how much is needed.
+
+## base64 and hex
+
+```xlang
+from "std" import String, println
+from "std/encoding" import base64Encode, base64EncodedLen, hexEncode, hexEncodedLen
+
+fn base64(data: *String) -> String {
+    local out = String(base64EncodedLen(data.length()), b' ')
+    base64Encode(data.cstr(), data.length(), out.cstr())
+    return out
+}
+
+fn hex(data: *String) -> String {
+    local out = String(hexEncodedLen(data.length()), b' ')
+    hexEncode(data.cstr(), data.length(), out.cstr())
+    return out
+}
+
+@entry fn main() -> i32 {
+    println("{}", base64(&String("hello")))
+    println("{}", hex(&String("hello")))
+    return 0
+}
+```
+
+```output
+aGVsbG8=
+68656c6c6f
+```
+
+`String(n, b' ')` makes a text of `n` spaces, which is then written over. Decoders return the number of bytes, or a negative number for wrong text.
+
+## CSV
+
+```xlang
+from "std" import String, csvRecord, println
+
+@entry fn main() -> i32 {
+    local text = String("name,city\nAda,\"London, UK\"\n")
+    local at: usize = 0
+    while at < text.length() {
+        local fields = csvRecord(text.cstr(), text.length(), &at)
+        println("{} | {}", fields.get(0), fields.get(1))
+    }
+    return 0
+}
+```
+
+```output
+name | city
+Ada | London, UK
+```
+
+## TOML
+
+`tomlGet(text.cstr(), text.length(), "package.name")` gives the text of a value, `tomlValid` checks a file.
+
+## What there is
+
+| Format | Names begin with |
+| --- | --- |
+| base64, base64url, base32, base58, base85, hex | `base64`, `base64Url`, ... |
+| JSON | `json`: [its own page](/std/json/) |
+| CSV, TOML | `csv`, `toml` |
+| CBOR, MessagePack, Protocol Buffers | `cbor`, `msgpack`, `pb` |
+| PEM, DER | `pem`, `der` |
+| UTF-8, UTF-16, Punycode, IDNA | `utf8`, `utf16`, `punycode`, `idna` |
+
+All functions: [reference](/std/reference/encoding/).

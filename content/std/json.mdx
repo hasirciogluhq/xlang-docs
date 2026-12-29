@@ -1,0 +1,128 @@
+---
+title: JSON
+description: Write JSON, check it, and read values, objects and arrays from it.
+---
+
+## Write
+
+```xlang
+from "std" import JsonWriter, println
+
+@entry fn main() -> i32 {
+    local w = JsonWriter()
+    w.beginObject()
+    w.key("name")
+    w.valueString("Ada \"the first\"")
+    w.key("born")
+    w.valueInt(1815)
+    w.key("tags")
+    w.beginArray()
+    w.valueString("math")
+    w.valueBool(true)
+    w.endArray()
+    w.endObject()
+    println("{}", &w.out)
+    return 0
+}
+```
+
+```output
+{"name":"Ada \"the first\"","born":1815,"tags":["math",true]}
+```
+
+The writer sets the commas and escapes texts. The result is its field `out`.
+
+## Read one value
+
+A pointer such as `/user/langs/0` names a place in the text (RFC 6901):
+
+```xlang
+from "std" import String, jsonPointerGet, jsonText, jsonValid, println
+from "std/str/num" import toI64
+
+@entry fn main() -> i32 {
+    local text = String(r#"{"user": {"name": "Ada", "age": 36, "langs": ["en", "fr"]}}"#)
+    if !jsonValid(&text) { return 1 }
+
+    local name = jsonPointerGet(&text, &String("/user/name"))
+    println("{}", jsonText(&text, name.at, name.end))
+
+    local place = jsonPointerGet(&text, &String("/user/age"))
+    local age: i64 = 0
+    toI64(&text.slice(place.at, place.end - place.at), &age)
+    println("{}", age)
+
+    local missing = jsonPointerGet(&text, &String("/user/email"))
+    println("{}", missing.end > missing.at)
+    return 0
+}
+```
+
+```output
+Ada
+36
+false
+```
+
+The answer is a place in the text: `at` and `end`. Both are equal when nothing is there. `jsonText` takes the escapes out of a string.
+
+## Walk through an object or an array
+
+```xlang
+from "std" import String, jsonMembers, jsonPointerGet, jsonText, println
+
+@entry fn main() -> i32 {
+    local text = String(r#"{"prices": {"tea": 3, "coffee": 4}}"#)
+    local prices = jsonPointerGet(&text, &String("/prices"))
+    for member in jsonMembers(&text, prices.at) {
+        println("{} = {}", jsonText(&text, member.keyAt, member.keyEnd), text.slice(member.at, member.end - member.at))
+    }
+    return 0
+}
+```
+
+```output
+tea = 3
+coffee = 4
+```
+
+## Into a struct
+
+```xlang
+from "std" import Option, String, jsonPointerGet, jsonText, jsonValid, println
+
+struct User { name: String, city: String }
+
+fn textAt(json: *String, path: str) -> String {
+    local place = jsonPointerGet(json, &String(path))
+    return jsonText(json, place.at, place.end)
+}
+
+fn readUser(json: *String) -> Option<User> {
+    if !jsonValid(json) { return Option.None }
+    local user = User { name: textAt(json, "/name"), city: textAt(json, "/address/city") }
+    if user.name.length() == 0 { return Option.None }
+    return Option.Some(user)
+}
+
+@entry fn main() -> i32 {
+    switch readUser(&String(r#"{"name": "Ada", "address": {"city": "London"}}"#)) {
+        case Option.Some(user) { println("{} {}", &user.name, &user.city) }
+        case Option.None { println("not a user") }
+    }
+    return 0
+}
+```
+
+```output
+Ada London
+```
+
+## Rules
+
+- Call `jsonValid` first for text from outside. The other functions expect valid text.
+- Numbers stay text until you convert them, so nothing is lost.
+
+## Related
+
+Patches (`jsonPatch`) and all names: [reference](/std/reference/encoding/). JSON in a web server: [Web](/packages/web/).

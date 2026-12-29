@@ -1,0 +1,142 @@
+---
+title: Cryptography
+description: Hash, sign, encrypt and store passwords with the standard library, with complete programs.
+---
+
+These are building blocks. If a protocol does what you need, such as [TLS](/packages/tls/) for a connection, use it instead.
+
+| You want | Take | Reference |
+| --- | --- | --- |
+| a fingerprint of data | `sha256`, `sha512`, `blake3` | [hashes](/std/reference/crypto-hash/) |
+| to know that a message is from somebody with the same key | `hmacSha256` | [hashes](/std/reference/crypto-hash/) |
+| to encrypt with one key | `aesGcmSeal`, `aesGcmOpen` | [ciphers](/std/reference/crypto-cipher/) |
+| to store passwords | `scrypt` with a random salt | [key derivation](/std/reference/crypto-kdf/) |
+| to sign with a private key | `ed25519Sign`, `ed25519Verify` | [signatures](/std/reference/crypto-sig/) |
+| to agree on a key | `x25519` | [key exchange](/std/reference/crypto-kex/) |
+| certificates | | [X.509](/std/reference/crypto-x509/) |
+
+The functions take addresses and lengths. For an array `a`, that is `&a[0]` and `a.len`.
+
+## Hash
+
+```xlang
+from "std" import String, println
+from "std/crypto" import sha256
+from "std/encoding" import hexEncode
+
+@entry fn main() -> i32 {
+    local text = String("abc")
+    local digest: [u8; 32] = [0; 32]
+    sha256(text.cstr(), text.length(), &digest[0])
+    local hex = String(64, b' ')
+    hexEncode(&digest[0], digest.len, hex.cstr())
+    println("{}", &hex)
+    return 0
+}
+```
+
+```output
+ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+```
+
+For a large file call `sha256Init`, `sha256Update` for each piece, and `sha256Final`.
+
+## Encrypt
+
+```xlang
+from "std" import String, println
+from "std/crypto" import aesGcmOpen, aesGcmSeal
+from "std/random" import randomBytes
+
+@entry fn main() -> i32 {
+    local key: [u8; 32] = [0; 32]
+    local nonce: [u8; 12] = [0; 12]
+    randomBytes(&key[0], key.len)
+    randomBytes(&nonce[0], nonce.len)
+
+    local secret = String("meet at noon")
+    local n = secret.length()
+    local sealed = String(n, b' ')
+    local tag: [u8; 16] = [0; 16]
+    aesGcmSeal(&key[0], key.len, &nonce[0], nil, 0, secret.cstr(), n, sealed.cstr(), &tag[0])
+
+    local opened = String(n, b' ')
+    println("{} {}", aesGcmOpen(&key[0], key.len, &nonce[0], nil, 0, sealed.cstr(), n, &tag[0], opened.cstr()), &opened)
+
+    tag[0] ^= 1
+    println("{}", aesGcmOpen(&key[0], key.len, &nonce[0], nil, 0, sealed.cstr(), n, &tag[0], opened.cstr()))
+    return 0
+}
+```
+
+```output
+true meet at noon
+false
+```
+
+Store or send the nonce, the text and the tag. **Never use a nonce twice with one key**: that gives the key away. When `aesGcmOpen` returns `false`, the data was changed: do not use it.
+
+## Passwords
+
+```xlang
+from "std" import String, println
+from "std/crypto" import constantTimeEq, scrypt
+from "std/random" import randomBytes
+
+struct Stored { salt: [u8; 16], hash: [u8; 32] }
+
+fn hashOf(password: *String, salt: *u8, out: *u8) -> bool {
+    return scrypt(password.cstr(), password.length(), salt, 16, 16384, 8, 1, out, 32)
+}
+
+@entry fn main() -> i32 {
+    local stored = Stored { }
+    randomBytes(&stored.salt[0], 16)
+    if !hashOf(&String("correct horse"), &stored.salt[0], &stored.hash[0]) { return 1 }
+
+    for guess in ["correct horse", "wrong"] {
+        local hash: [u8; 32] = [0; 32]
+        if !hashOf(&String(*guess), &stored.salt[0], &hash[0]) { return 1 }
+        println("{}", constantTimeEq(&hash[0], &stored.hash[0], 32))
+    }
+    return 0
+}
+```
+
+```output
+true
+false
+```
+
+## Sign
+
+```xlang
+from "std" import String, println
+from "std/crypto" import ed25519PublicKey, ed25519Sign, ed25519Verify
+from "std/random" import randomBytes
+
+@entry fn main() -> i32 {
+    local seed: [u8; 32] = [0; 32]
+    local public: [u8; 32] = [0; 32]
+    local signature: [u8; 64] = [0; 64]
+    randomBytes(&seed[0], seed.len)
+    ed25519PublicKey(&seed[0], &public[0])
+
+    local message = String("version 1.2.0")
+    ed25519Sign(&seed[0], message.cstr(), message.length(), &signature[0])
+    println("{}", ed25519Verify(&public[0], message.cstr(), message.length(), &signature[0]))
+    return 0
+}
+```
+
+```output
+true
+```
+
+## Rules
+
+- Keys, salts and nonces come from `randomBytes`, never from `Xoshiro256`.
+- Compare secrets with `constantTimeEq`. `==` stops at the first difference, and the time tells where that was.
+- A plain hash such as SHA-256 is too fast for passwords.
+- `md5` and `sha1` are there for old formats. Do not use them for safety.
+- Nobody outside the project has examined this code. Think of that before you protect something of great value with it.

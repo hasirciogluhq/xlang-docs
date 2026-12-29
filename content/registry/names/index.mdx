@@ -1,0 +1,49 @@
+---
+title: Short names
+description: What a short name such as color stands for, how to claim one, the rules, and how a name changes hands.
+---
+
+A short name stands for an address: `color` for `github.com/user/xl-color`.
+
+```bash
+xl pkg install color
+```
+
+`xl` asks the registry once and writes the **address** to `xlang.toml` and `xlang.lock`. A build never depends on who owns a name. Imports always use the address.
+
+## Claim a name
+
+1. [Publish](/registry/publish/) the package with trusted publishing.
+2. Sign in on the website and claim the package on its page. GitHub has to say that you are an admin of the repository.
+3. Claim the name on [Names](https://xl-packages.hasircioglu.workers.dev/names).
+
+## Rules
+
+| Rule | |
+| --- | --- |
+| Form | 2 to 40 characters: small letters, digits, single hyphens, first a letter |
+| Like the repository | `color` for `xl-color` is given at once; one that does not fit waits for a person |
+| Not too like another | `colour` or `c0lor` beside `color` is refused, so that a typing mistake does not install something else |
+| Trusted versions only | a version that came in another way is not installed by the name |
+| Used | without a trusted version within 30 days the name is free again |
+| Reserved | names of the project and of well-known things, and every name that starts with `xl-`, need a request |
+| At most | 10 names for each account |
+
+When a name is refused, you see the reason and can ask for a review.
+
+## When a name goes to somebody else
+
+The owner can offer a name to another package. For 30 days after the change `xl` says so and asks before it installs:
+
+```bash
+xl pkg install color          # asks
+xl pkg install color --yes    # takes it
+```
+
+In a script without a terminal it stops instead of asking. Projects that installed the old package keep it, because their files have its address.
+
+When a repository is deleted and made again, its name stops working until an admin of the new one takes it over.
+
+## Related
+
+[Find and install](/registry/), [API](/registry/api/)

@@ -1,0 +1,98 @@
+---
+title: API and MCP
+description: Read the registry from a program or an AI - JSON, plain Markdown, raw source files and an MCP server.
+---
+
+Everything is public, needs no key and may be read from any website. 300 requests a minute are allowed; after that the answer is 429.
+
+```text
+https://xl-packages.hasircioglu.workers.dev
+```
+
+## JSON
+
+| Address | Gives |
+| --- | --- |
+| `GET /api/v1/packages?q=http` | a search. Also `keyword`, `sort` (`relevance`, `dependents`, `updated`, `added`, `name`), `page`, `size` (10, 20, 50 or 100) |
+| `GET /api/v1/packages/github.com/user/repo` | a package at its newest version, and the list of its versions |
+| `GET /api/v1/packages/github.com/user/repo@v1.0.0` | one version, with its files |
+| `GET /api/v1/names/color` | what a short name stands for |
+| `POST /api/v1/publish` | for [the workflow](/registry/publish/) only |
+
+```bash
+curl 'https://xl-packages.hasircioglu.workers.dev/api/v1/packages?q=color&size=10'
+```
+
+```json
+{
+  "page": 1,
+  "total": 1,
+  "packages": [
+    {
+      "id": "github.com/hasirciogluhq/xl-color",
+      "name": "xl-color",
+      "description": "ANSI colors and styles for terminal output",
+      "latest": "v0.2.3",
+      "license": "Apache-2.0",
+      "keywords": ["terminal", "ansi", "color", "cli"],
+      "dependents": 3
+    }
+  ]
+}
+```
+
+This is shortened. Times are seconds since 1970. An error is `{"error": "..."}` with the status 404, 409 (a name on hold) or 429.
+
+## Plain text
+
+For a reader that fetches pages and runs no JavaScript:
+
+| Address | Gives |
+| --- | --- |
+| `/llms.txt` | every package with the address of its Markdown page |
+| `/github.com/user/repo.md` | a package with its readme and files |
+| `/github.com/user/repo@v1.0.0.md` | one version |
+| `/raw/github.com/user/repo@v1.0.0/src/index.xl` | a source file |
+
+## MCP
+
+An AI that can use MCP has the same as tools:
+
+```bash
+claude mcp add --transport http xl-packages https://xl-packages.hasircioglu.workers.dev/mcp
+```
+
+| Tool | Does |
+| --- | --- |
+| `search_packages` | searches |
+| `get_package` | versions, dependencies, install command |
+| `resolve_name` | the package behind a short name |
+| `list_files`, `read_file` | the source |
+
+[`xl mcp`](/xl/mcp/) runs on your own machine and has these packages and this documentation together. For work with xlang take that one.
+
+## From xlang
+
+```xlang norun
+from "std" import String, jsonMembers, jsonPointerGet, jsonText, println
+from "github.com/hasirciogluhq/xl-fetch" import get
+
+@entry fn main() -> i32 {
+    local got = get("https://xl-packages.hasircioglu.workers.dev/api/v1/packages?keyword=http")
+    if got.isErr() { return 1 }
+    local body = got.unwrap().json()
+    if body.isErr() { return 1 }
+    local text = body.unwrap()
+    local list = jsonPointerGet(&text, &String("/packages"))
+    for item in jsonMembers(&text, list.at) {
+        local one = text.slice(item.at, item.end - item.at)
+        local id = jsonPointerGet(&one, &String("/id"))
+        println("{}", jsonText(&one, id.at, id.end))
+    }
+    return 0
+}
+```
+
+## Related
+
+[xl search](/xl/search/), [For AI](/start/ai/)

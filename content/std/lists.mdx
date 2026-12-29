@@ -1,0 +1,184 @@
+---
+title: Lists
+description: Vec, the list that grows - every method with an example, sorting, searching, and Deque and BinaryHeap.
+---
+
+`Vec<T>` is a list of values of one type that can grow. It owns its elements and drops them.
+
+## Smallest example
+
+```xlang
+from "std" import Vec, println
+
+@entry fn main() -> i32 {
+    local list = Vec<i32>()
+    list.push(10)
+    list.push(20)
+    list.set(0, 5)
+    println("{} {} {}", list.length(), *list.get(0), *list.last())
+    return 0
+}
+```
+
+```output
+2 5 20
+```
+
+There is no `list[i]`. `get(i)` gives the address of an element; `*list.get(i)` is its value.
+
+## Methods
+
+| Method | Does | Cost |
+| --- | --- | --- |
+| `Vec<T>()` | an empty list, without memory | |
+| `push(v)` | adds at the end | constant on average |
+| `pop() -> T` | takes the last one; panics when empty | constant |
+| `get(i) -> *T` | the address of element `i`; panics outside | constant |
+| `set(i, v)` | replaces element `i` and drops the old one | constant |
+| `first()`, `last() -> *T` | the addresses of the ends | constant |
+| `insert(i, v)`, `remove(i) -> T` | moves all behind `i` | the elements behind |
+| `swapRemove(i) -> T` | takes `i`, puts the last one there | constant |
+| `length()`, `isEmpty()` | | constant |
+| `clear()`, `truncate(n)` | drops all, drops those from `n` on | the dropped ones |
+| `reserve(n)` | memory for `n` elements | |
+| `clone()` | a copy with copies of the elements | all |
+| `sort()` | smallest first, by `<` | n log n |
+| `sortBy(cmp)` | by a function, equal ones keep their order | n log n |
+| `reverse()`, `swap(i, j)` | | |
+| `contains(&v)`, `indexOf(&v)` | looks at each one, by `==` | all |
+| `binarySearch(&v)` | only in a sorted list | log n |
+| `retain(keep)` | drops those for which `keep` is false | all |
+| `dedup()` | drops equal neighbours | all |
+| `asSlice()`, `asMutSlice()` | a view, for `s[i]` and for functions that take `[]T` | constant |
+
+## A real example
+
+```xlang
+from "std" import String, Vec, println
+
+struct Task {
+    title: String
+    priority: i32
+}
+
+fn byPriority(a: *Task, b: *Task) -> i32 {
+    return a.priority - b.priority
+}
+
+@entry fn main() -> i32 {
+    local tasks = Vec<Task>()
+    tasks.push(Task { title: String("write"), priority: 2 })
+    tasks.push(Task { title: String("rest"), priority: 9 })
+    tasks.push(Task { title: String("test"), priority: 1 })
+
+    tasks.sortBy(byPriority)
+    tasks.retain(|t: *Task| t.priority < 5)
+
+    for task, i in tasks {
+        println("{}. {}", i + 1, &task.title)
+    }
+    return 0
+}
+```
+
+```output
+1. test
+2. write
+```
+
+## Numbers in a loop
+
+A slice has `s[i]`, and the compiler removes tests it can prove:
+
+```xlang
+from "std" import Vec, println
+
+@entry fn main() -> i32 {
+    local v = Vec<i64>()
+    for i in 0..5 { v.push(i as i64) }
+    local s = v.asMutSlice()
+    for i in 1..s.len { s[i] += s[i - 1] }
+    println("{}", s[4])
+    return 0
+}
+```
+
+```output
+10
+```
+
+## Rules
+
+- `for x in list` gives the address of each element: `*x` is the value.
+- `push` can move the elements to new memory. An address from `get` and a slice are wrong after it.
+- Pushing a value that needs drop moves it into the list. The old name cannot be used.
+- To take an element out, use `pop`, `remove` or `swapRemove`. `local x = *list.get(0)` is refused for a type that needs drop.
+- `sort` needs a `<` for the type, `contains` a `==`.
+
+## Mistakes
+
+```xlang fails=E0720
+from "std" import String, Vec
+
+@entry fn main() -> i32 {
+    local names = Vec<String>()
+    names.push(String("Ada"))
+    local first = *names.get(0)
+    return 0
+}
+```
+
+Right: `local first = names.get(0)` for its address, or `names.get(0).clone()` for a copy.
+
+## Both ends: Deque
+
+```xlang
+from "std" import Deque, Option, println
+
+@entry fn main() -> i32 {
+    local queue = Deque<i32>()
+    queue.pushBack(1)
+    queue.pushBack(2)
+    queue.pushFront(0)
+    while true {
+        switch queue.popFront() {
+            case Option.Some(n) { println("{}", n) }
+            case Option.None { break }
+        }
+    }
+    return 0
+}
+```
+
+```output
+0
+1
+2
+```
+
+Adding and taking at both ends costs the same as at the end of a `Vec`.
+
+## The next in order: BinaryHeap
+
+```xlang
+from "std" import BinaryHeap, println
+
+@entry fn main() -> i32 {
+    local heap = BinaryHeap<i32>(fn(a: *i32, b: *i32) -> i32 { return *a - *b })
+    heap.push(5)
+    heap.push(1)
+    heap.push(3)
+    println("{} {}", heap.pop().unwrap(), heap.pop().unwrap())
+    return 0
+}
+```
+
+```output
+5 3
+```
+
+`pop` gives the largest one. For the smallest first, turn the comparison round: `return *b - *a`.
+
+## Related
+
+[Arrays and slices](/language/arrays-and-slices/), [Maps and sets](/std/maps/), [reference](/std/reference/collections/)

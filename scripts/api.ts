@@ -27,7 +27,8 @@ function reach(index: string, seen = new Set<string>()): Reached[] {
   for (const line of readFileSync(index, "utf8").split("\n")) {
     const all = /^export \* (?:as (\w+) )?from "([^"]+)"/.exec(line);
     const some = /^export \{([^}]*)\} from "([^"]+)"/.exec(line);
-    const file = resolve(index, all?.[2] ?? some?.[2] ?? "");
+    const spec = all?.[2] ?? some?.[2];
+    const file = spec && resolve(index, spec);
     if (!file) continue;
     if (some) out.push({ file, only: new Set(some[1]!.split(",").map((n) => n.trim().split(" as ")[0]!)) });
     else out.push(...reach(file, seen).map((r) => (all![1] ? { ...r, prefix: all![1] } : r)));

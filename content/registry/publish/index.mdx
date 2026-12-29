@@ -1,0 +1,119 @@
+---
+title: Publish a package
+description: From an empty folder to a package that others can install, and automatic publishing from GitHub.
+---
+
+There is nothing to upload. A package is a public GitHub repository with an `xlang.toml` and a tag such as `v0.1.0`.
+
+## 1. Write it
+
+```bash
+xl new shapes lib --ci
+cd shapes
+```
+
+`src/index.xl` is what others import. Only names with `export` can be seen:
+
+```xlang module title="src/index.xl"
+from "std" import assert
+
+/// The area of a rectangle.
+export fn area(width: i64, height: i64) -> i64 {
+    return width * height
+}
+
+@test fn areaOfNothing() {
+    assert!(area(0, 5) == 0)
+}
+```
+
+## 2. Describe it
+
+```toml title="xlang.toml"
+[package]
+name = "github.com/user/shapes"
+description = "Areas and lengths of simple shapes"
+keywords = ["math", "geometry"]
+license = "Apache-2.0"
+root = "src"
+```
+
+`name` is the address of the repository. `root` is the folder with `index.xl`.
+
+Add a `README.md` with an example, and a `LICENSE` file.
+
+## 3. Test and tag it
+
+```bash
+xl fmt
+xl test
+git add .
+git commit -m "feat: first version"
+git tag v0.1.0
+git push origin main v0.1.0
+```
+
+From now on it can be installed: `xl pkg install github.com/user/shapes`.
+
+## 4. List it
+
+Open [Publish](https://xl-packages.hasircioglu.workers.dev/publish), sign in with GitHub and add the repository. New tags are then found on their own within the hour.
+
+Or let GitHub do it.
+
+## Trusted publishing
+
+`xl new --ci` has written this workflow already:
+
+```yaml title=".github/workflows/publish.yml"
+name: Publish
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  id-token: write
+jobs:
+  publish:
+    uses: hasirciogluhq/xlang/.github/workflows/xl-publish.yml@main
+```
+
+- The version is listed seconds after the tag, and marked as trusted.
+- There is no key to store. GitHub signs a token that names the repository, the tag and the commit, and the registry checks them.
+- After the first trusted version, newer ones are accepted only in this way. Somebody who steals a password cannot add a version by hand.
+- A [short name](/registry/names/) needs it.
+
+GitHub starts no workflow for a tag that another workflow made, as release-please does. Then run `gh workflow run publish.yml --ref v0.1.0`.
+
+## The rules
+
+Every version is checked. One that breaks a rule is not listed, and the page of the package says why.
+
+1. The repository is public, on GitHub, with an `xlang.toml` at its root.
+2. `name` is the address of the repository.
+3. `description` has 10 to 200 characters.
+4. There is a `LICENSE` file, and the license is a known one (SPDX).
+5. There is a `README.md`.
+6. There is an `index.xl` or a `main.xl`.
+7. Every dependency is in the registry and has a tag or a commit: no branch, path or other source.
+8. The tag has the form `v1.2.3` or `v1.2.3-rc.1`, and never moves.
+9. The unpacked sources have at most 40 MiB.
+
+## Versions
+
+| Change | Next after 1.4.2 |
+| --- | --- |
+| a repair | `v1.4.3` |
+| something new, the old still works | `v1.5.0` |
+| programs that use it must change | `v2.0.0` |
+
+A version can never be changed. When one is broken, publish the next.
+
+## Good packages
+
+- `index.xl` exports little. Everything exported has a `///` comment: it is shown to readers and editors.
+- Give errors back as `Result`. A library does not print and does not end the program.
+- Test on every system: `xl new --ci` does it on Linux, Windows and macOS.
+
+## Next
+
+[Projects and CI](/xl/ci/), [xlang.toml](/xl/manifest/), [Tests](/language/tests/)

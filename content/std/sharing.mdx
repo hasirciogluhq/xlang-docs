@@ -1,0 +1,86 @@
+---
+title: Box, Rc, Arc
+description: Own a value on the heap, or let several owners share one.
+---
+
+Most values need none of these: a local, a field or an element of a `Vec` has one owner already.
+
+| Type | Use it when |
+| --- | --- |
+| `Box<T>` | one owner, but the value must stay at one address, or contains itself (a tree) |
+| `Rc<T>` | several owners in one thread; the last one drops it |
+| `Arc<T>` | several owners in several threads |
+
+## Box: a tree
+
+```xlang
+from "std" import Box, boxOf, println
+
+class Node {
+    value: i32
+    left: Box<Node>
+    right: Box<Node>
+
+    fn init(self, value: i32) { self.value = value }
+
+    fn insert(self, value: i32) {
+        local side = value < self.value ? &self.left : &self.right
+        if side.isEmpty() { side.set(Node(value)) }
+        else { side.get().insert(value) }
+    }
+
+    fn sum(self) -> i32 {
+        local total = self.value
+        if !self.left.isEmpty() { total += self.left.get().sum() }
+        if !self.right.isEmpty() { total += self.right.get().sum() }
+        return total
+    }
+}
+
+@entry fn main() -> i32 {
+    local root = Node(5)
+    root.insert(3)
+    root.insert(8)
+    println("{}", root.sum())
+    return 0
+}
+```
+
+```output
+16
+```
+
+An empty `Box` is a box without a value: `isEmpty()`. The whole tree is dropped with `root`.
+
+## Rc: two owners
+
+```xlang
+from "std" import Rc, rcOf, String, println
+
+class Shared { name: String }
+
+@entry fn main() -> i32 {
+    local value = Shared()
+    value.name = String("config")
+    local a = rcOf(value)
+    local b = a.clone()
+    println("{} {}", &b.get().name, a.strongCount())
+    return 0
+}
+```
+
+```output
+config 2
+```
+
+`clone()` of an `Rc` makes an owner, not a copy of the value.
+
+## Rules
+
+- `get()` gives the address of the value. It is valid as long as an owner lives.
+- Two `Rc` that hold each other are never dropped. Let one side hold a plain `*T`.
+- `Arc` counts safely between threads. It does not protect the value: put a `Mutex` in it.
+
+## Related
+
+[Ownership](/language/ownership/), [Pointers](/language/pointers/), [Threads](/std/threads/)

@@ -1,0 +1,157 @@
+---
+title: Fetch
+description: Send HTTP requests with xl-fetch - GET, POST, JSON, headers, forms, files, time limits and many requests at once.
+---
+
+<Package name="xl-fetch" />
+
+```bash
+xl pkg install github.com/hasirciogluhq/xl-fetch
+```
+
+## One request
+
+```xlang norun
+from "std" import println
+from "github.com/hasirciogluhq/xl-fetch" import describe, get
+
+@entry fn main() -> i32 {
+    local got = get("https://example.com/")
+    if got.isErr() {
+        println("{}", describe(got.unwrapErr()))
+        return 1
+    }
+    local response = got.unwrap()
+    println("{}", response.status)
+    local body = response.text()
+    if body.isOk() { println("{} bytes", body.unwrap().length()) }
+    return 0
+}
+```
+
+A status of 404 or 500 is not an error of `get`: it is an answer. `Err` means that no whole answer came. `response.ok()` tests for a status from 200 to 299.
+
+## Read JSON
+
+```xlang norun
+from "std" import Result, String, jsonPointerGet, jsonText, println
+from "github.com/hasirciogluhq/xl-fetch" import FetchError, get
+
+fn latestTag(repository: str) -> Result<String, FetchError> {
+    local url = String("https://api.github.com/repos/")
+    url.append(repository)
+    url.append("/releases/latest")
+    local response = get(url.asStr())?
+    local body = response.json()?
+    local place = jsonPointerGet(&body, &String("/tag_name"))
+    return Result.Ok(jsonText(&body, place.at, place.end))
+}
+
+@entry fn main() -> i32 {
+    switch latestTag("hasirciogluhq/xlc") {
+        case Result.Ok(tag) { println("{}", &tag) }
+        case Result.Err(e) { println("failed") }
+    }
+    return 0
+}
+```
+
+How to take values out of the text is in [JSON](/std/json/).
+
+## A client
+
+`get` makes a client for one request. For more, keep one: it keeps its connections.
+
+```xlang norun
+from "std" import println
+from "github.com/hasirciogluhq/xl-fetch" import Client, Method, Request, describe
+
+@entry fn main() -> i32 {
+    local client = Client()
+    client.config().timeoutMs = 10000
+
+    local request = Request(Method.Put, "https://example.com/items/1")
+    request.query("dry-run", "yes")
+    request.header("X-Trace", "7")
+    request.bearerAuth("TOKEN")
+    request.json(r#"{"name": "one"}"#)
+    local got = client.send(&request)
+    if got.isErr() {
+        println("{}", describe(got.unwrapErr()))
+        return 1
+    }
+    println("{}", got.unwrap().status)
+    return 0
+}
+```
+
+| Client | |
+| --- | --- |
+| `get(url)`, `head(url)`, `delete(url)` | |
+| `post(url, body, type)`, `put`, `patch` | |
+| `postJson(url, json)`, `postForm(url, &form)` | |
+| `send(&request)` | everything else |
+
+| Request | |
+| --- | --- |
+| `header`, `query`, `basicAuth`, `bearerAuth` | |
+| `json(text)`, `content(body, type)`, `form(&form)` | the body |
+| `multipart(&parts)` | files: `Multipart().file(name, filename, type, data)` |
+| `stream(source, length)` | a body that is read while it is sent |
+
+| Response | |
+| --- | --- |
+| `status`, `headers`, `header(name)`, `url` | |
+| `text()`, `json()`, `bytes()` | the whole body, as `Result<String, FetchError>` |
+| `read(out, max)` | piece by piece; 0 at the end |
+
+## Many at once
+
+In a [fiber](/packages/async/) a request holds up only its own fiber. The client then takes the context:
+
+```xlang norun
+from "std" import println
+from "github.com/hasirciogluhq/xl-fetch" import Client
+from "github.com/hasirciogluhq/xl-fiber" import FiberContext, TaskGroup
+
+@entry fn main() -> i32 {
+    local ctx = FiberContext()
+    ctx.spawn(|| {
+        local client = Client(&ctx)
+        local good = 0
+        local group = TaskGroup(&ctx)
+        for i in 0..10 {
+            group.spawn(|| {
+                local got = client.get("https://example.com/")
+                if got.isOk() && got.unwrap().ok() { good += 1 }
+            })
+        }
+        group.wait()
+        println("{}", good)
+    })
+    ctx.run()
+    return 0
+}
+```
+
+## Settings
+
+| `client.config()` | Default | |
+| --- | --- | --- |
+| `timeoutMs` | 0, no limit | for the whole request |
+| `connectMs` | 10000 | DNS, TCP and TLS |
+| `idleMs` | 30000 | without any progress |
+| `maxBody` | 64 MiB | for `text`, `json`, `bytes` |
+| `maxRedirects` | 10 | |
+| `retries` | 0 | for methods that can be repeated |
+| `headers` | none | sent with every request |
+
+Certificates are always checked. gzip and HTTP/2 are used when the server can.
+
+## Not there
+
+Proxies, a cookie store, HTTP/3, Brotli and zstd.
+
+## Related
+
+[All names](/packages/fetch/reference/), [Web](/packages/web/)

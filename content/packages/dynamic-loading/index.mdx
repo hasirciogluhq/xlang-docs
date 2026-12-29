@@ -1,0 +1,76 @@
+---
+title: Dynamic loading
+description: Load shared libraries and plugins at run time with xl-dl, call their functions, and load programs in a kernel.
+---
+
+<Package name="xl-dl" />
+
+```bash
+xl pkg install github.com/hasirciogluhq/xl-dl
+```
+
+## A plugin
+
+`plugin.xl`, built with `xlc plugin.xl --emit=shared -o libplugin.so`:
+
+```xlang module
+export(c) fn add(a: i32, b: i32) -> i32 { return a + b }
+export(c) fn halve(x: f64) -> f64 { return x / 2.0 }
+```
+
+The program that loads it:
+
+```xlang norun warns
+from "std" import Result, println
+from "github.com/hasirciogluhq/xl-dl" import Args, LoadError, open
+
+@entry fn main() -> i32 {
+    switch open("./libplugin.so") {
+        case Result.Err(error) {
+            println("cannot load it: {}", &error.message)
+            return 1
+        }
+        case Result.Ok(library) {
+            local add = library.symbol("add").unwrap()
+            println("{}", add.call(2, 40) as i32)
+
+            local x = Args()
+            x.f64(5.0)
+            local halve = library.symbol("halve").unwrap()
+            println("{}", halve.invokeF64(&x))
+            return 0
+        }
+    }
+}
+```
+
+The library can be written in any language that exports C functions. It is unloaded when `library` is dropped.
+
+## Names
+
+| Name | Does |
+| --- | --- |
+| `open(path)` | loads a file; the path is never searched |
+| `openSystem(name)` | loads a library of the system, such as `user32.dll` |
+| `openMemory(bytes)` | loads a library that is in memory |
+| `library.symbol(name)`, `has(name)` | finds a function or a variable |
+| `symbol.call(a, b, ...)` | up to four whole numbers or pointers, gives a `u64` |
+| `Args` with `invoke`, `invokeF64`, `invokeF32` | up to eight values with floats |
+| `fileName("plugin")` | `libplugin.so`, `libplugin.dylib` or `plugin.dll` |
+
+## Rules
+
+- Call through `call` or `Args`. A cast of the address to `fn(...)` uses the convention of xlang, not that of C.
+- Pointers into a library are wrong after it is unloaded.
+- On Linux a program is static by default and has no loader. It can load libraries that need no C library, such as those of `xlc --emit=shared`. For all others build with `--crt=dynamic -DxlDlSystem=true`.
+- Loading runs code of the library. Load only files you trust.
+
+`openMapped` loads with the loader of the package instead of that of the system. The [readme](https://github.com/hasirciogluhq/xl-dl) describes the differences.
+
+## In a kernel
+
+`xl-dl/kernel` maps a program and its libraries into a process that your kernel creates: segments, relocations, thread-local storage, stack, entry. It needs no standard library and does not trust the file. The repository has [a kernel that runs in QEMU](https://github.com/hasirciogluhq/xl-dl/blob/main/examples/kernel/kernel.xl) and a Windows driver.
+
+## Related
+
+[All names](/packages/dynamic-loading/reference/), [Calling C](/guides/c/), [Bare metal](/guides/bare-metal/)

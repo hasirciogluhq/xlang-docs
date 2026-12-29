@@ -1,0 +1,50 @@
+---
+title: Security
+description: How the registry looks for vulnerabilities, what xl checks when it installs, and what nobody checks.
+---
+
+## What is checked
+
+| When | By | What |
+| --- | --- | --- |
+| each new version | registry | the [rules](/registry/publish/), the commit of the tag |
+| every hour | registry | each version, old ones too, against the known vulnerabilities of [OSV](https://osv.dev) |
+| first install | `xl` | the commit against the one the registry saw; known vulnerabilities are printed |
+| every install | `xl` | the commit against `xlang.lock` |
+
+The hourly check also finds C libraries that were copied into a package. It compares their code with the repair:
+
+| Answer | Meaning |
+| --- | --- |
+| confirmed | the vulnerable code is there |
+| possible | it cannot be decided from the source |
+
+The [security page](https://xl-packages.hasircioglu.workers.dev/security) lists what was found and when the last checks ran.
+
+## Look at your project
+
+```bash
+xl pkg info github.com/hasirciogluhq/xl-http    # one package, with its vulnerabilities
+xl pkg tree                                     # what you depend on, and through what
+xl pkg outdated                                 # what has a newer release
+```
+
+## What is not checked
+
+- **Nobody reads the code.** Unknown mistakes and malicious code are not found.
+- A package runs with all rights of your program. There is no sandbox.
+- A package has no install scripts: installing downloads files and runs nothing. Its code runs when your program runs, and its attribute functions while it compiles, in the interpreter of the compiler.
+
+So look at a package before you use it: its files are on its page, in exactly the version you get.
+
+## Report a vulnerability
+
+In a package: write to its author. Most repositories have a `SECURITY.md`; otherwise use "Report a vulnerability" on GitHub, not a public issue.
+
+In the compiler, the standard library, `xl` or the registry: use "Report a vulnerability" in the [repository of xlang](https://github.com/hasirciogluhq/xlang/security).
+
+After a repair the project can publish an advisory with a number such as `XLSA-2027-0001`. It marks all versions it holds for, and all packages that depend on them.
+
+## Related
+
+[Known limitations of the compiler](/compiler/limitations/), [Cryptography](/std/crypto/)

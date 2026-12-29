@@ -1,0 +1,86 @@
+---
+title: Input and output
+description: Print, read what a person types, read a pipe, and tell a terminal from a file.
+---
+
+## Print
+
+```xlang
+from "std" import eprintln, print, println
+
+@entry fn main() -> i32 {
+    print("a")
+    println("b {}", 1)
+    println("")
+    eprintln("this goes to standard error")
+    return 0
+}
+```
+
+```output
+ab 1
+
+```
+
+Results go to standard output, messages for people to standard error. Then `xl run app.xl > file` saves only the results.
+
+## Read lines
+
+```xlang
+from "std" import Option, println, stdin
+
+@entry fn main() -> i32 {
+    local lines = 0
+    while true {
+        switch stdin().readLine() {
+            case Option.Some(line) { lines += 1 }
+            case Option.None { break }
+        }
+    }
+    println("{} lines", lines)
+    return 0
+}
+```
+
+```output
+0 lines
+```
+
+`readLine` gives a line without its end, and `None` when there is no more. `stdin().readAll()` gives everything at once.
+
+## Ask a question
+
+```xlang norun
+from "std" import Option, files, print, println, stdin
+
+@entry fn main() -> i32 {
+    if !files.isTerminal(0) { return 1 }
+    print("Your name: ")
+    switch stdin().readLine() {
+        case Option.Some(name) { println("Hello, {}", &name) }
+        case Option.None { }
+    }
+    return 0
+}
+```
+
+`files.isTerminal(1)` says whether a person sees the output. Use colors only then. The package `xl-prompt` has passwords, lists and yes-or-no questions, `xl-color` has colors.
+
+## Arguments
+
+```xlang
+from "std" import println
+from "std/os/args" import fromArgv
+
+@entry fn main(argc: i32, argv: **u8) -> i32 {
+    local args = fromArgv(argc, argv)
+    println("{} arguments", args.length() - 1)
+    return 0
+}
+```
+
+```output
+0 arguments
+```
+
+For options, help and commands take the package `xl-cmd`.

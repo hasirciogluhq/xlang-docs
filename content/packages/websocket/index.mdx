@@ -1,0 +1,81 @@
+---
+title: WebSocket
+description: WebSocket clients and servers with xl-ws, and when to use xl-web instead.
+---
+
+<Package name="xl-ws" />
+
+For a WebSocket in a web server take `webSocket` of [Web](/packages/web/): it has the handshake, pings and time limits. Use this package for a client, or over a connection of your own.
+
+```bash
+xl pkg install github.com/hasirciogluhq/xl-ws
+xl pkg install github.com/hasirciogluhq/xl-http
+```
+
+## Client
+
+`stream` is anything with the interface `ByteStream` of [HTTP](/packages/http/), connected to the host:
+
+```xlang fragment
+from "github.com/hasirciogluhq/xl-http" import ClientConnection, Url
+from "github.com/hasirciogluhq/xl-ws" import Message, clientOptions, connectUpgrade, settings
+
+local http = ClientConnection(stream)
+local url = Url.parse("http://example.com/chat").unwrap()      // http for ws, https for wss
+local options = clientOptions()
+local opened = connectUpgrade(&http, &url, &options).unwrap()
+local socket = opened.socket(settings())
+
+socket.sendText(&String("hello"))
+switch socket.receive() {
+    case Result.Ok(message) {
+        switch message {
+            case Message.Text(text) { println("{}", &text) }
+            default { }
+        }
+    }
+    case Result.Err(e) { println("{}", describe(&e)) }
+}
+```
+
+## Server
+
+```xlang fragment
+local http = ServerConnection(stream)
+local request = http.readRequest().unwrap().unwrap()
+local options = serverOptions()
+local opened = acceptUpgrade(&http, &request, &options).unwrap()
+local socket = opened.socket(settings())
+while true {
+    local got = socket.receive()
+    if got.isErr() { break }
+    switch got.unwrap() {
+        case Message.Text(text) { socket.sendText(&text) }
+        case Message.Binary(data) { socket.sendBinary(&data) }
+        case Message.Close(_) { break }
+        case Message.Ping, Message.Pong { }
+    }
+}
+```
+
+## Methods
+
+| Method | Does |
+| --- | --- |
+| `receive()` | the next message: `Text`, `Binary`, `Ping`, `Pong` or `Close` |
+| `sendText(text)`, `sendBinary(data)` | |
+| `nextMessage()`, `read(out, max)` | a large message in pieces |
+| `sendPart(kind, part, last)` | |
+| `ping(payload)`, `close(code, reason)` | |
+
+## Rules
+
+- `stream` must live longer than `opened`, and `opened` longer than `socket`.
+- One fiber or thread uses a socket at a time.
+- The largest message is 16 MiB; `settings()` holds the limit.
+- After `close`, call `receive` until `Message.Close` comes, with a time limit on the stream.
+- Compression is off. `options.compression = Option.Some(compression())` turns it on and costs about 400 KiB for a connection.
+
+## Related
+
+[All names](/packages/websocket/reference/), [Web](/packages/web/)
