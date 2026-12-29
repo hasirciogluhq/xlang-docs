@@ -38,11 +38,11 @@
   .skip { @apply absolute -top-20 left-4 z-50 rounded-lg bg-action px-4 py-2 text-white focus:top-3; }
 
   /* The top rows */
-  .bar { @apply grid h-15 grid-cols-[1fr_minmax(180px,400px)_1fr] items-center gap-4 px-6 max-md:grid-cols-[auto_1fr_auto] max-md:gap-2 max-md:px-3; }
+  .bar { @apply grid h-15 grid-cols-[1fr_minmax(180px,400px)_1fr] items-center gap-4 px-6 max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:gap-2 max-md:px-3; }
   .section-link { @apply rounded-lg px-3 py-1.5 font-medium text-soft hover:text-ink data-current:bg-inset data-current:font-semibold data-current:text-ink; }
   .tool { @apply inline-flex size-9 items-center justify-center rounded-lg text-soft hover:bg-inset hover:text-ink; }
   .search-button { @apply flex h-9.5 w-full items-center gap-2 rounded-lg border border-line bg-inset px-3 text-left text-[15px] text-soft hover:text-ink; }
-  .search-button span { @apply flex-1 truncate; }
+  .search-button span { @apply min-w-0 flex-1 truncate; }
   .search-button kbd { @apply text-xs max-md:hidden; }
   .when-dark { display: none; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme]) .when-dark { display: block; } :root:not([data-theme]) .when-light { display: none; } }
