@@ -1,6 +1,6 @@
 // Runs after `vite build`: puts the text files beside the pages in dist/client, then checks the result as a reader without
 // JavaScript sees it. What it writes: PAGE.md, llms.txt, llms-full.txt (whole site and each tab), xlang.md, search-index.json,
-// revision.txt, sitemap.xml, robots.txt, 404.html.
+// examples/, revision.txt, sitemap.xml, robots.txt, 404.html.
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -42,7 +42,7 @@ const lines = [
   "> xlang is a compiled, statically typed systems language: Go-like syntax, ownership without a garbage collector, native code for macOS, Linux, Windows and machines without an OS. `xl` is its tool (projects, builds, packages), `xlc` its compiler.",
   "",
   ...(onePage ? [`Read this first before you write xlang: [the language on one page](${SITE}/xlang.md). xlang is young: do not guess its syntax from Rust, Go or C.`, ""] : []),
-  `Every page is plain Markdown at the addresses below. The whole text in one file: ${SITE}/llms-full.txt . Search index: ${SITE}/search-index.json . Packages: https://xl-packages.hasircioglu.workers.dev/llms.txt`,
+  `Every page is plain Markdown at the addresses below. The whole text in one file: ${SITE}/llms-full.txt . Every example program as a file: ${SITE}/examples/index.txt . Search index: ${SITE}/search-index.json . Packages: https://xl-packages.hasircioglu.workers.dev/llms.txt`,
   "",
 ];
 for (const section of SECTIONS) {
@@ -58,6 +58,24 @@ for (const section of SECTIONS) {
 }
 await write("/llms.txt", lines.join("\n"));
 await write("/llms-full.txt", whole(english));
+
+// Each whole program of the pages as a file of its own, to download or to read. `.txt` too, since GitHub Pages sends an unknown ending
+// as a download.
+const programs = ["# Every whole program of the documentation. Add .txt to an address to read it in a browser.", ""];
+for (const t of english) {
+  const source = readFileSync(join(CONTENT, t.file), "utf8");
+  let n = 0;
+  for (const [, words = "", code = ""] of source.matchAll(/^```xlang([^\n]*)\n([\s\S]*?)^```$/gm)) {
+    if (/\b(fragment|signature|file)\b|fails=/.test(words) || !/^@entry/m.test(code)) continue;
+    n += 1;
+    const path = `/examples/${t.url.split("/").filter(Boolean).join("-") || "start"}${n > 1 ? `-${n}` : ""}.xl`;
+    const text = `// ${t.title}: ${SITE}${t.url}\n${code}`;
+    await write(path, text);
+    await write(`${path}.txt`, text);
+    programs.push(`${SITE}${path} - ${t.title}: ${t.description}`);
+  }
+}
+await write("/examples/index.txt", `${programs.join("\n")}\n`);
 
 const pages = texts
   .filter((t) => t.translated)

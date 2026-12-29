@@ -9,6 +9,7 @@ Every page is plain text at a fixed address below the site, without JavaScript:
 | Address | What |
 | --- | --- |
 | `/llms.txt` | the list of all pages |
+| `/examples/index.txt` | every whole program of the pages, as `NAME.xl` and `NAME.xl.txt` |
 | `/llms-full.txt` | all pages in one file; `/language/llms-full.txt` those of a tab |
 | `/xlang.md` | the language on one page |
 | `/language/classes.md` | a page as Markdown |
