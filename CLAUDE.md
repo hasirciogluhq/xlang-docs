@@ -1,22 +1,22 @@
-# xlang-docs — notes for Claude
+# xlang-docs: rules for agents
 
-## Language of work
-- Repo content is English. User chat is Turkish.
-
-## Purpose
-- The only documentation of xlang, published as a GitHub Pages site (Astro Starlight, built and deployed by `.github/workflows/pages.yml` on every push to `main`): `src/content/docs/language/`, `compiler/`, `std/`, and `known-limitations.md` (open decisions and intentional incompleteness only).
-- This repository is mounted as the `xlang-docs/` submodule of https://github.com/hasirciogluhq/xlang. Examples live in the xlang repository (`test/e2e/`) and in `examples/` here.
+The documentation of xlang, published at https://hasirciogluhq.github.io/xlang-docs/ . Repository content is English, user chat is Turkish. The layout is in README.md, how a page is written in CONTRIBUTING.md; both hold for agents.
 
 ## Rules
-- Plain, professional Markdown. Every page starts with front matter `title:` and has no `# ` heading (Starlight renders the title). A new page goes into the `sidebar` of `astro.config.mjs` and into `src/content/docs/index.md` in the same change.
-- Internal links are root-relative without extension (`/std/strings/`, `/language/#try--catch`); the build adds the base path and fails on a broken link. Code from `examples/` is shown with a fenced block ```` ```xlang file=examples/name.xl ```` and an empty body.
-- Check with `bun run build` (needs Node for the Pagefind search index).
-- Docs follow the code: when xlang behavior changes, the old form is removed completely, with no note about it.
-- The site is served under `/xlang-docs` (`base` in `astro.config.mjs`).
+
+- The pages describe the newest **released** xlc, xl-std, xl and packages, not their main branches. Try a claim before it is written: run the example, run the command.
+- A page MUST be clear to the weakest AI that reads only this page: whole programs, one name per concept, one rule per line, no "as seen above".
+- When xlang changes, the old form is removed without a note about it. No redirects and no legacy pages.
+- Everything on the site MUST be in the HTML without JavaScript and in the Markdown file of the page. A new component goes into `src/components/mdx.tsx` and `scripts/markdown.ts`.
+- `/search-index.json`, `/llms.txt`, `/xlang.md`, `/revision.txt` and the `.md` addresses are read by `xl docs`, `xl mcp` and other tools. A change of the form of the index is a new `version`.
+- Generated pages are changed in their generator (`scripts/api.ts`, `scripts/errors.ts`) or in the source they are read from.
+
+## Checks
+
+- `bun run examples PART` for the pages you changed, `bun run generate && bun run build && bun run types` before a commit.
+- `dev` and `build` need the output of `bun run generate`.
 
 ## Git
-- Never add `Co-Authored-By` trailers or any "Generated with Claude Code" line to commits or PR descriptions.
-- Never force-push or rewrite published history without an explicit request.
 
-## Editing
-- File edits use the built-in Read/Edit/Write tools. Bash is for build, inspect, and moving or deleting whole files.
+- Commits are Conventional Commits on `main`. No `Co-Authored-By`, no AI attribution. Published history is not rewritten.
+- Files are changed with the Read, Edit and Write tools.

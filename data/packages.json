@@ -1,0 +1,572 @@
+[
+ {
+  "id": "github.com/hasirciogluhq/xl-xls",
+  "name": "xl-xls",
+  "description": "TLS 1.2 and 1.3 and certificate validation, in user space and in a kernel",
+  "latest": "v0.4.0",
+  "license": "Apache-2.0",
+  "keywords": [
+   "tls",
+   "crypto",
+   "certificates",
+   "security"
+  ],
+  "dependents": 5
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-compress",
+  "name": "xl-compress",
+  "description": "DEFLATE, zlib and gzip with streaming compression and bounded decompression",
+  "latest": "v0.1.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "compression",
+   "gzip",
+   "zlib",
+   "deflate",
+   "streaming"
+  ],
+  "dependents": 4
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-fiber",
+  "name": "xl-fiber",
+  "description": "Asynchronous runtime for xlang: fibers, scheduling, timers and async I/O",
+  "latest": "v0.8.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "async",
+   "runtime",
+   "fiber",
+   "scheduler",
+   "io"
+  ],
+  "dependents": 4
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-http",
+  "name": "xl-http",
+  "description": "HTTP types and HTTP/1.1, HTTP/2 and HTTP/3 connections, with no sockets of its own",
+  "latest": "v0.6.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "http",
+   "http2",
+   "http3",
+   "protocol",
+   "networking"
+  ],
+  "dependents": 4
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-color",
+  "name": "xl-color",
+  "description": "ANSI colors and styles for terminal output",
+  "latest": "v0.2.3",
+  "license": "Apache-2.0",
+  "keywords": [
+   "terminal",
+   "ansi",
+   "color",
+   "cli"
+  ],
+  "dependents": 3
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-ulak",
+  "name": "xl-ulak",
+  "description": "Typed messages between programs: attributes or a builder, a small binary format, checked input",
+  "latest": "v0.1.0",
+  "license": "Apache-2.0",
+  "keywords": [
+   "serialization",
+   "binary",
+   "messages"
+  ],
+  "dependents": 2
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-jsonrpc",
+  "name": "xl-jsonrpc",
+  "description": "JSON-RPC 2.0 messages and Content-Length framing for xlang",
+  "latest": "v0.1.0",
+  "license": "Apache-2.0",
+  "keywords": [
+   "json-rpc",
+   "rpc",
+   "protocol"
+  ],
+  "dependents": 1
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-proto",
+  "name": "xl-proto",
+  "description": "Protobuf for the messages of xl-ulak: the wire format, and .proto files both ways",
+  "latest": "v0.1.0",
+  "license": "Apache-2.0",
+  "keywords": [
+   "protobuf",
+   "serialization",
+   "encoding"
+  ],
+  "dependents": 1
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-signal",
+  "name": "xl-signal",
+  "description": "OS signals and console events: named, portable, safe to receive",
+  "latest": "v0.1.0",
+  "license": "Apache-2.0",
+  "keywords": [
+   "signal",
+   "os",
+   "process"
+  ],
+  "dependents": 1
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-slug",
+  "name": "xl-slug",
+  "description": "URL slugs and ASCII transliteration",
+  "latest": "v0.1.2",
+  "license": "Apache-2.0",
+  "keywords": [
+   "text",
+   "slug",
+   "url",
+   "ascii"
+  ],
+  "dependents": 1
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-std",
+  "name": "xl-std",
+  "description": "",
+  "latest": "v2.3.4",
+  "license": "Apache-2.0",
+  "keywords": [
+   "standard-library",
+   "stdlib",
+   "no-libc",
+   "cross-platform"
+  ],
+  "dependents": 1
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-ws",
+  "name": "xl-ws",
+  "description": "WebSocket (RFC 6455, permessage-deflate) client and server over any byte stream",
+  "latest": "v0.3.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "websocket",
+   "networking",
+   "protocol"
+  ],
+  "dependents": 1
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-archive",
+  "name": "xl-archive",
+  "description": "tar and zip archives: streaming readers and writers, and extraction that is safe by default",
+  "latest": "v0.1.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "archive",
+   "tar",
+   "zip",
+   "streaming"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-case",
+  "name": "xl-case",
+  "description": "Case conversion for names and text",
+  "latest": "v0.1.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "text",
+   "case",
+   "string"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-cmd",
+  "name": "xl-cmd",
+  "description": "Command-line programs: commands, options, help, shell completion and a machine-readable schema",
+  "latest": "v0.1.3",
+  "license": "Apache-2.0",
+  "keywords": [
+   "cli",
+   "arguments",
+   "completion",
+   "terminal"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-column",
+  "name": "xl-column",
+  "description": "Immutable column files with dictionaries, bit packing, min/max bounds and bloom filters",
+  "latest": "v0.1.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "storage",
+   "columnar",
+   "bloom-filter",
+   "encoding"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-cron",
+  "name": "xl-cron",
+  "description": "Cron expressions and a scheduler",
+  "latest": "v0.2.0",
+  "license": "Apache-2.0",
+  "keywords": [
+   "cron",
+   "scheduler",
+   "time"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-disk",
+  "name": "xl-disk",
+  "description": "Durable files: positioned reads and writes, fsync, locks and atomic replacement",
+  "latest": "v0.1.0",
+  "license": "Apache-2.0",
+  "keywords": [
+   "filesystem",
+   "fsync",
+   "storage",
+   "durability"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-dl",
+  "name": "xl-dl",
+  "description": "Load shared libraries into a program, and programs into user space from a kernel",
+  "latest": "v0.5.0",
+  "license": "Apache-2.0",
+  "keywords": [
+   "dynamic-library",
+   "loader",
+   "ffi",
+   "kernel"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-env",
+  "name": "xl-env",
+  "description": "Reads .env files and gives typed, checked settings on top of the process environment",
+  "latest": "v0.2.0",
+  "license": "Apache-2.0",
+  "keywords": [
+   "env",
+   "dotenv",
+   "config"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-event",
+  "name": "xl-event",
+  "description": "Typed events with any number of listeners",
+  "latest": "v0.1.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "event",
+   "observer",
+   "emitter"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-faker",
+  "name": "xl-faker",
+  "description": "Fake names, addresses, companies and text for tests and demos",
+  "latest": "v0.1.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "testing",
+   "fake-data",
+   "mock"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-fetch",
+  "name": "xl-fetch",
+  "description": "An HTTP client on xl-fiber and xl-http: HTTP/1.1 and HTTP/2, pooled connections, redirects and decompression",
+  "latest": "v0.2.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "http",
+   "client",
+   "async",
+   "http2"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-ini",
+  "name": "xl-ini",
+  "description": "INI files that keep their comments and order when they are changed",
+  "latest": "v0.1.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "ini",
+   "config",
+   "parser"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-limit",
+  "name": "xl-limit",
+  "description": "Rate limits, for a whole program or per key",
+  "latest": "v0.1.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "rate-limit",
+   "throttle"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-llvm",
+  "name": "xl-llvm",
+  "description": "",
+  "latest": "v1.0.0-rc.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "llvm",
+   "compiler",
+   "codegen",
+   "bindings"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-log",
+  "name": "xl-log",
+  "description": "Structured logging: one JSON or text line for each event, whole lines from any thread",
+  "latest": "v0.1.0",
+  "license": "Apache-2.0",
+  "keywords": [
+   "logging",
+   "json",
+   "structured"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-lru",
+  "name": "xl-lru",
+  "description": "An in-memory cache with a size and a time limit",
+  "latest": "v0.1.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "cache",
+   "lru",
+   "memory"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-lsp",
+  "name": "xl-lsp",
+  "description": "",
+  "latest": "v0.4.0",
+  "license": "Apache-2.0",
+  "keywords": [
+   "lsp",
+   "language-server",
+   "editor"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-mime",
+  "name": "xl-mime",
+  "description": "Media types from file names, extensions and contents",
+  "latest": "v0.1.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "mime",
+   "media-type",
+   "http"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-ms",
+  "name": "xl-ms",
+  "description": "Durations, byte sizes and relative times as people write them",
+  "latest": "v0.1.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "time",
+   "duration",
+   "format"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-otlp",
+  "name": "xl-otlp",
+  "description": "Reads OpenTelemetry data (OTLP) sent as Protobuf or JSON",
+  "latest": "v0.3.0",
+  "license": "Apache-2.0",
+  "keywords": [
+   "opentelemetry",
+   "otlp",
+   "observability",
+   "protobuf"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-postgres",
+  "name": "xl-postgres",
+  "description": "Asynchronous PostgreSQL driver for xlang with a connection pool, on the fibers of xl-fiber",
+  "latest": "v0.2.0",
+  "license": "Apache-2.0",
+  "keywords": [
+   "postgres",
+   "database",
+   "async",
+   "sql"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-prompt",
+  "name": "xl-prompt",
+  "description": "Questions in the terminal: text, passwords, yes or no, and lists",
+  "latest": "v0.1.2",
+  "license": "Apache-2.0",
+  "keywords": [
+   "terminal",
+   "prompt",
+   "cli"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-qr",
+  "name": "xl-qr",
+  "description": "QR codes for the terminal and as SVG",
+  "latest": "v0.1.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "qr-code",
+   "svg",
+   "terminal"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-retry",
+  "name": "xl-retry",
+  "description": "Retries with exponential backoff",
+  "latest": "v0.1.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "retry",
+   "backoff",
+   "resilience"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-s3",
+  "name": "xl-s3",
+  "description": "An S3 client for xl-fiber with streaming, conditional writes, retries, multipart uploads and presigned URLs",
+  "latest": "v0.2.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "s3",
+   "storage",
+   "client",
+   "async"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-sketch",
+  "name": "xl-sketch",
+  "description": "Quantiles (p50, p95, p99) of many values with a relative error, in sketches that can be put together",
+  "latest": "v0.1.0",
+  "license": "Apache-2.0",
+  "keywords": [
+   "statistics",
+   "quantile",
+   "sketch",
+   "observability"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-spinner",
+  "name": "xl-spinner",
+  "description": "Spinners and progress bars for the terminal",
+  "latest": "v0.1.2",
+  "license": "Apache-2.0",
+  "keywords": [
+   "terminal",
+   "spinner",
+   "progress-bar",
+   "cli"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-trap",
+  "name": "xl-trap",
+  "description": "Catch crashes: memory access violations, division by zero, stack overflow and panics, in programs and in kernels",
+  "latest": "v0.1.0",
+  "license": "Apache-2.0",
+  "keywords": [
+   "crash",
+   "panic",
+   "debugging",
+   "kernel"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-web",
+  "name": "xl-web",
+  "description": "Web framework for xlang on xl-fiber and xl-http: router, middleware, typed JSON, TLS, WebSocket and a multi-core server",
+  "latest": "v0.8.1",
+  "license": "Apache-2.0",
+  "keywords": [
+   "web",
+   "framework",
+   "router",
+   "server",
+   "async"
+  ],
+  "dependents": 0
+ },
+ {
+  "id": "github.com/hasirciogluhq/xl-window",
+  "name": "xl-window",
+  "description": "",
+  "latest": "v0.3.0",
+  "license": "",
+  "keywords": [
+   "window",
+   "gui",
+   "graphics"
+  ],
+  "dependents": 0
+ }
+]

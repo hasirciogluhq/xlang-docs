@@ -1,0 +1,69 @@
+---
+title: Standard library
+description: What the standard library holds, how to import it, and which things are packages instead.
+---
+
+The standard library is the module `std`. `xl` installs it with the compiler, so a project needs no line in `xlang.toml` for it. Everything in it is written in xlang.
+
+```xlang title="main.xl"
+from "std" import println, Vec
+import * as math from "std/math"
+
+@entry fn main() -> i32 {
+    local numbers = Vec<f64>()
+    numbers.push(9.0)
+    numbers.push(16.0)
+    for n in numbers {
+        println("{}", math.sqrt(*n))
+    }
+    return 0
+}
+```
+
+```output
+3.0
+4.0
+```
+
+## The parts
+
+| Import | What it has |
+| --- | --- |
+| [`std/collections`](/std/reference/collections/) | `Vec`, `HashMap`, `HashSet`, `BTreeMap`, `Deque`, `BinaryHeap`, `Option`, `Result`, `Box`, `Rc`, `Arc`, sorting and searching |
+| [`std/str`](/std/reference/str/) | `String`, `format`, numbers to text and back, Unicode, text search and diff |
+| [`std/io`](/std/reference/io/) | `print` and `println`, files, directories, streams |
+| [`std/os`](/std/reference/os/) | child processes, the environment, program arguments |
+| [`std/net`](/std/reference/net/) | TCP and UDP sockets, IP addresses, DNS |
+| [`std/thread`](/std/reference/thread/) | threads, `Mutex`, `Cond` |
+| [`std/time`](/std/reference/time/) | clocks, dates, time zones |
+| [`std/math`](/std/reference/math/) | functions on numbers, vectors, matrices, `BigInt`, primes |
+| [`std/random`](/std/reference/random/) | random numbers, UUIDs, ids |
+| [`std/regex`](/std/reference/regex/) | regular expressions |
+| [`std/encoding`](/std/reference/encoding/) | JSON, TOML, CSV, CBOR, MessagePack, Protocol Buffers, base64, hex, PEM |
+| [`std/checksum`](/std/reference/checksum/) | CRC, Adler, FNV, xxHash |
+| `std/crypto` | [hashes](/std/reference/crypto-hash/), [ciphers](/std/reference/crypto-cipher/), [signatures](/std/reference/crypto-sig/), [key exchange](/std/reference/crypto-kex/), [key derivation](/std/reference/crypto-kdf/), [certificates](/std/reference/crypto-x509/) |
+| [`std/auth`](/std/reference/auth/) | JWT, JWS, OAuth |
+| [`std/testing`](/std/reference/testing/) | tests, assertions, random inputs |
+| [`std/derive`](/std/reference/derive/) | `@derive` for equality, display, hashing, cloning, default values |
+| [`std/semver`](/std/reference/semver/) | versions such as `1.2.3-rc.1` |
+| [`std/mem`](/std/reference/mem/) | the allocator and copying of memory |
+| [`std/runtime`](/std/reference/runtime/) | panics and their handling |
+| [`std/cpu`](/std/reference/cpu/), [`std/hw`](/std/reference/hw/), [`std/gpu`](/std/reference/gpu/) | CPU features, hardware access, GPU access |
+| [`std/sys`](/std/reference/sys/) | the calls of the operating system, below all of the above |
+| [`std/meta`](/std/reference/meta/) | reading a declaration inside an `@attribute fn` |
+
+## What is a package
+
+These are not in `std`. Install them with `xl pkg install`.
+
+| You want | Package |
+| --- | --- |
+| HTTP requests | `xl-fetch` |
+| An HTTP server | `xl-web` |
+| The HTTP protocol itself | `xl-http` |
+| TLS | `xl-xls` |
+| WebSocket | `xl-ws` |
+| gzip, zstd and other compression | `xl-compress` |
+| tar and zip archives | `xl-archive` |
+| Amazon S3 | `xl-s3` |
+| Fibers, channels, timers | `xl-fiber` |

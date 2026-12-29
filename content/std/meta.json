@@ -1,0 +1,6 @@
+{
+  "groups": [
+    { "title": "Standard library", "pages": ["index"] },
+    { "title": "Reference", "pages": ["reference/*"] }
+  ]
+}

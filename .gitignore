@@ -1,5 +1,10 @@
-# Build output, Astro cache and installed packages (the Pages workflow builds in CI)
+# Build output, caches, installed packages and what `bun run generate` writes
 dist/
-.astro/
+.cache/
+.tanstack/
 node_modules/
+src/routeTree.gen.ts
+content/std/reference/
+content/compiler/errors/
+content/packages/*/reference.mdx
 .DS_Store

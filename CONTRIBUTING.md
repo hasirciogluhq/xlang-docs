@@ -1,22 +1,29 @@
 # Contributing to xlang-docs
 
-The documentation is licensed under the [Apache License 2.0](LICENSE). Unless you state otherwise, any contribution you submit is licensed under the same terms (Apache-2.0 §5).
+## A page
 
-## Rules
+- `content/language/classes.mdx` is `/language/classes/`. The front matter has a `title` and a `description` of one sentence that says what the reader finds. The page has no `# ` heading.
+- The page is named in the `meta.json` of its tab, or the build fails. An empty tab is not shown.
+- Links are root-relative with a slash at the end: `/std/strings/`, `/language/classes/#drop`.
+- Plain English in short sentences. Facts, numbers and names; no praise.
 
-- Plain, professional Markdown in English. Every page starts with front matter `title:` and has no `# ` heading.
-- A new page goes into the `sidebar` of `astro.config.mjs` and into `src/content/docs/index.md` in the same change.
-- Internal links are root-relative without extension (`/std/strings/`); the build fails on a broken link.
-- Code comes from `examples/` with a fenced block ```` ```xlang file=examples/name.xl ```` and an empty body.
-- Docs follow the code: when behavior changes, the old form is removed completely.
-- Commits are [Conventional Commits](https://www.conventionalcommits.org/) (`docs: ...`); release-please builds the version and `CHANGELOG.md` from them.
+A page about a part of the syntax has these headings, in this order: what it is for (the text before the first heading), **Form**, **Smallest example**, **A real example**, **Rules** (one per line), **Mistakes** (wrong program, the code of the error, right program), **Related**.
 
-## Workflow
+## Code blocks
 
-1. Fork, branch from `main`, keep the change focused.
-2. Check the site: `bun install && bun run build` (Node is needed for the search index).
-3. Open a pull request against `main` and fill in the template.
+Every ```` ```xlang ```` block is a whole program, `import` lines and `@entry` included. `bun run examples` compiles it, runs it and compares its output with the ```` ```output ```` block behind it. The words that change this, such as `fragment`, `fails=E0780` or `target=TRIPLE`, are listed in `src/build/fences.ts`.
 
-## Security and conduct
+## Components
 
-Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md).
+`<Callout kind="info|tip|warning" title="">`, `<Cards>` with `<Card title="" href="" icon="">`, `<Tabs>` with `<Tab title="">`, `<Package name="xl-fiber" />`, `<PackageList />`. They need no import. Icon names are in `src/components/icon.tsx`.
+
+## A translation
+
+1. Copy `classes.mdx` to `classes.tr.mdx` beside it and translate the text, `title` and `description` included. Code, links and component names stay.
+2. Optional: `meta.tr.json` beside `meta.json` for the menu, `messages/tr.json` for the interface.
+
+The language button appears with the first translated page. A page without a translation shows the English text with a note. `bun run translations tr` lists what is missing or older than its English page.
+
+## Pull requests
+
+Check with `bun run generate && bun run build && bun run types` and `bun run examples`. Commits are [Conventional Commits](https://www.conventionalcommits.org/). Contributions are licensed under the [Apache License 2.0](LICENSE). Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md); vulnerabilities are reported as [SECURITY.md](SECURITY.md) says.

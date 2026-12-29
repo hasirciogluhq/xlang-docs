@@ -1,0 +1,42 @@
+---
+title: xlang
+description: A compiled language that reads like Go, manages memory by ownership like Rust, and gets as close to the machine as C.
+---
+
+xlang makes native programs for macOS, Linux and Windows, and code that runs without an operating system. There is no garbage collector, no virtual machine and no C compiler behind it: the compiler, its code generators and its linker are written in xlang.
+
+```xlang title="main.xl"
+from "std" import String, Vec, println
+
+struct Point { x: i32, y: i32 }
+
+impl Point {
+    fn sum(self: *Point) -> i32 { return self.x + self.y }
+}
+
+@entry fn main() -> i32 {
+    local p = Point { x: 2, y: 3 }
+    println("sum = {}", p.sum())
+
+    local names = Vec<String>()
+    names.push(String("Ada"))
+    names.push(String("Grace"))
+    for name, i in names {
+        println("{}: {}", i, name)
+    }
+    return 0
+}
+```
+
+```output
+sum = 5
+0: Ada
+1: Grace
+```
+
+## Where to go
+
+<Cards>
+  <Card title="Source" href="https://github.com/hasirciogluhq/xlang" icon="github">The xl tool and the issues of the language.</Card>
+  <Card title="Packages" href="https://xl-packages.hasircioglu.workers.dev" icon="package">Libraries written in xlang, ready to install.</Card>
+</Cards>

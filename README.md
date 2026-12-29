@@ -1,37 +1,39 @@
 # xlang-docs
 
-Documentation of the [xlang](https://github.com/hasirciogluhq/xlang) language, compiler (`xlc`) and standard library.
+The documentation of [xlang](https://github.com/hasirciogluhq/xlang): the language, its compiler `xlc`, the tool `xl`, the standard library, the packages and the registry. Published at <https://hasirciogluhq.github.io/xlang-docs/>.
 
-Published at <https://hasirciogluhq.github.io/xlang-docs/>. Every push to `main` builds the site with [Astro Starlight](https://starlight.astro.build) and deploys it through the `pages` workflow (`.github/workflows/pages.yml`). The build validates every internal link and creates the search index.
+## For programs
 
-This repository is mounted as the `xlang-docs/` submodule of the xlang repository.
+Every page is plain text at a fixed address below the site, without JavaScript:
 
-## Layout
-
-- `src/content/docs/`: the pages (Markdown). The folder path is the URL.
-- `astro.config.mjs`: site settings and the sidebar.
-- `examples/`: `.xl` programs. A page shows one with a fenced block written as ```` ```xlang file=examples/name.xl ```` and an empty body.
-- `src/grammars/xlang.tmLanguage.json`: the highlighting grammar, a copy of `xl-vscode/syntaxes/xlang.tmLanguage.json`.
-- `src/plugins/`: the two Markdown plugins (`file=` blocks, base-path links).
+| Address | What |
+| --- | --- |
+| `/llms.txt` | the list of all pages |
+| `/llms-full.txt` | all pages in one file; `/language/llms-full.txt` those of a tab |
+| `/xlang.md` | the language on one page |
+| `/language/classes.md` | a page as Markdown |
+| `/search-index.json`, `/revision.txt` | the text by heading, and a hash that changes with it |
 
 ## Work on the site
 
 ```sh
 bun install
-bun run dev      # http://localhost:4321/xlang-docs/
-bun run build    # static site in dist/, fails on a broken internal link
+bun run generate        # downloads the newest xlc, xl-std and packages; writes the references and error codes
+bun run dev             # http://localhost:4321/xlang-docs/
+bun run examples        # compiles and runs the examples; `bun run examples classes` those of one page
+bun run build           # the static site in dist/client; fails on a broken link or on text that needs JavaScript
+bun run preview         # serves dist/client as GitHub Pages does
+bun run translations    # pages without a translation, or with an old one
 ```
 
-Pagefind (search) needs `npx` on the PATH, so Node must be installed for the full build.
+## Layout
 
-## Releases
+- `content/`: the pages, as MDX. The path is the address. `meta.json` in the folder of a tab is its menu.
+- `src/site.ts`: the pages of the header and their tabs. `messages/`: the words of the interface.
+- `src/components/`, `src/styles.css`: the look. TanStack Start, UI SDK, Tailwind, Phosphor icons.
+- `src/build/`: how the pages are read and compiled. `scripts/`: the commands above.
+- `data/packages.json`: the last known package list. `data/errors/`: the examples of the error codes.
 
-Releases are made by [release-please](https://github.com/googleapis/release-please) from [Conventional Commits](https://www.conventionalcommits.org/) on `main` (`feat: ...`, `fix: ...`). It keeps a release pull request open; merging it writes `CHANGELOG.md`, tags the merge commit and creates the GitHub release. `docs:` commits count too. The site itself is deployed on every push to `main`, not by a release.
+A push to `main` builds and deploys the site (`.github/workflows/pages.yml`); it is also built each day, for new releases of the compiler, the standard library and the packages.
 
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
-
-## License
-
-Licensed under the [Apache License, Version 2.0](LICENSE).
+How a page is written and translated: [CONTRIBUTING.md](CONTRIBUTING.md). Security: [SECURITY.md](SECURITY.md). Licensed under the [Apache License 2.0](LICENSE).

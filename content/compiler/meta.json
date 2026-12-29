@@ -1,0 +1,6 @@
+{
+  "groups": [
+    { "title": "Reference", "pages": ["errors/index"] },
+    { "title": "Codes", "hidden": true, "pages": ["errors/*"] }
+  ]
+}

@@ -1,0 +1,150 @@
+@import "@ui-sdk/core/layer.css";
+@import "tailwindcss";
+@import "@fontsource-variable/hanken-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
+@plugin "@tailwindcss/typography";
+
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+@theme {
+  --font-sans: "Hanken Grotesk Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --color-page: light-dark(#ffffff, #14171b);
+  --color-panel: light-dark(#ffffff, #171b20);
+  --color-inset: light-dark(#f2f5f9, #1d2228);
+  --color-line: light-dark(#dde3ea, #2c333b);
+  --color-ink: light-dark(#16202c, #e8ecf1);
+  --color-soft: light-dark(#566270, #a0aab6);
+  --color-accent: light-dark(#0a62b8, #6bb3ff);
+  --color-action: light-dark(#0a62b8, #1d6fc4);
+  --color-chosen: light-dark(#e3effc, #1f3550);
+  --color-good: light-dark(#277a30, #7fce86);
+  --color-warn: light-dark(#866100, #e3bd5b);
+  --color-bad: light-dark(#b83a34, #f08a85);
+}
+
+@layer base {
+  html { scroll-padding-top: 130px; }
+  body { @apply bg-page font-sans text-ink; }
+  a { @apply text-accent; }
+  code, kbd { @apply font-mono; }
+  button { @apply cursor-pointer; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
+}
+
+@layer components {
+  .skip { @apply absolute -top-20 left-4 z-50 rounded-lg bg-action px-4 py-2 text-white focus:top-3; }
+
+  /* The top rows */
+  .bar { @apply grid h-15 grid-cols-[1fr_minmax(180px,400px)_1fr] items-center gap-4 px-6 max-md:grid-cols-[auto_1fr_auto] max-md:gap-2 max-md:px-3; }
+  .section-link { @apply rounded-lg px-3 py-1.5 font-medium text-soft hover:text-ink data-current:bg-inset data-current:font-semibold data-current:text-ink; }
+  .tool { @apply inline-flex size-9 items-center justify-center rounded-lg text-soft hover:bg-inset hover:text-ink; }
+  .search-button { @apply flex h-9.5 w-full items-center gap-2 rounded-lg border border-line bg-inset px-3 text-left text-[15px] text-soft hover:text-ink; }
+  .search-button span { @apply flex-1 truncate; }
+  .search-button kbd { @apply text-xs max-md:hidden; }
+  .when-dark { display: none; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme]) .when-dark { display: block; } :root:not([data-theme]) .when-light { display: none; } }
+  :root[data-theme="dark"] .when-dark { display: block; }
+  :root[data-theme="dark"] .when-light { display: none; }
+
+  .tabs { @apply flex overflow-x-auto px-3.5; scrollbar-width: none; }
+  .tabs a { @apply flex shrink-0 items-center gap-1.5 border-b-2 border-transparent px-2.5 pt-2 pb-2 text-[15px] font-medium whitespace-nowrap text-soft -outline-offset-2 hover:text-ink data-current:border-accent data-current:text-accent; }
+  .tabs a[data-first-package] { @apply relative ml-5; }
+  .tabs a[data-first-package]::before { content: ""; @apply absolute top-2.5 bottom-2.5 -left-2.5 w-px bg-line; }
+
+  /* The three columns */
+  .page { @apply mx-auto grid max-w-[1480px] grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)_230px] max-lg:grid-cols-1; }
+  .side { @apply sticky top-[101px] h-[calc(100vh-101px)] overflow-y-auto border-r border-line px-3 py-6 max-lg:hidden; scrollbar-width: thin; }
+  .side-menu > div + div { @apply mt-6; }
+  .side-menu p { @apply px-3 pb-1 text-sm font-semibold; }
+  .side-menu a { @apply block rounded-lg px-3 py-1.5 text-[15px] leading-snug text-soft hover:bg-inset hover:text-ink aria-[current=page]:bg-chosen aria-[current=page]:font-semibold aria-[current=page]:text-accent; }
+  .text { @apply mx-auto w-full max-w-[860px] min-w-0 px-10 pt-8 pb-20 max-md:px-5; }
+  .text > h1 { @apply mt-3 text-4xl leading-tight font-bold tracking-tight text-balance; }
+  .text > .lead { @apply mt-3 mb-8 text-lg leading-relaxed text-soft; }
+  .crumbs { @apply flex items-center justify-between gap-4 text-sm text-soft; }
+  .page-menu { @apply flex shrink-0 divide-x divide-line rounded-lg border border-line; }
+  .page-menu button { @apply flex items-center gap-1.5 px-2.5 py-1 hover:bg-inset hover:text-ink; }
+  .outline { @apply sticky top-[101px] h-[calc(100vh-101px)] overflow-y-auto py-10 pr-6 text-sm outline-none max-xl:hidden; scrollbar-width: thin; }
+  .outline p { @apply pb-2 font-semibold; }
+  .outline ul { @apply border-l border-line; }
+  .outline a { @apply -ml-px block border-l border-transparent py-1 pl-4 leading-snug text-soft hover:text-ink data-[depth="3"]:pl-7 aria-[current=true]:border-accent aria-[current=true]:text-accent; }
+  .page-footer { @apply mt-16 text-sm text-soft; }
+  .page-footer nav { @apply mb-8 grid grid-cols-2 gap-4; }
+  .page-footer nav a { @apply flex flex-col rounded-xl border border-line px-4 py-3 text-base font-semibold hover:border-accent; }
+  .page-footer nav small { @apply text-sm font-normal text-soft; }
+  .page-footer .next { @apply col-start-2 text-right; }
+  .page-footer p { @apply mt-2 flex flex-wrap gap-x-5; }
+
+  /* Parts of a text */
+  .block { @apply relative my-5 overflow-hidden rounded-xl border border-line bg-inset; }
+  .block figcaption { @apply mt-0! flex justify-between gap-4 border-b border-line py-1.5 pr-12 pl-4 font-mono text-[13px] text-soft; }
+  .block figcaption em { @apply font-sans not-italic; }
+  .block[data-wrong] { @apply border-bad/50; }
+  .block[data-wrong] figcaption em { @apply font-semibold text-bad; }
+  .block[data-output] { @apply -mt-3 border-dashed bg-transparent; }
+  .block pre { @apply m-0 overflow-x-auto rounded-none bg-transparent px-4 py-3.5 font-mono text-[13.5px] leading-relaxed; tab-size: 4; }
+  .block > button { @apply absolute top-1 right-1.5 flex size-8 items-center justify-center rounded-md bg-inset text-soft hover:text-ink; }
+  .shiki, .shiki span { color: light-dark(var(--shiki-light), var(--shiki-dark)); }
+
+  .callout { @apply my-5 flex gap-3 rounded-xl border border-line bg-inset px-4 py-3; }
+  .callout > svg { @apply mt-1 text-accent; }
+  .callout[data-kind="warning"] > svg { @apply text-warn; }
+  .callout[data-kind="tip"] > svg { @apply text-good; }
+  .callout > div { @apply min-w-0; }
+  .callout strong { @apply block; }
+  .callout :first-child { @apply mt-0; }
+  .callout :last-child { @apply mb-0; }
+
+  .cards { @apply my-6 grid gap-4 sm:grid-cols-2; }
+  .card { @apply flex flex-col gap-1 rounded-xl border border-line p-5 font-normal text-ink no-underline hover:border-accent; }
+  .card svg { @apply mb-2 text-accent; }
+  .card span { @apply text-[15px] leading-snug text-soft; }
+  .card p { @apply m-0; }
+
+  .package { @apply my-6 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 rounded-xl border border-line p-4; }
+  .package > svg { @apply text-accent; }
+  .package strong, .package div span { @apply block; }
+  .package div span { @apply text-sm text-soft; }
+  .package > code { @apply col-span-2 overflow-x-auto rounded-lg bg-inset px-3 py-2 text-sm whitespace-nowrap; }
+
+  .text-tabs { @apply my-5; }
+  [data-slot="tabs-list"] { @apply flex gap-1 overflow-x-auto border-b border-line; }
+  [data-slot="tabs-tab"] { @apply -mb-px border-b-2 border-transparent px-3 py-2 font-medium whitespace-nowrap text-soft hover:text-ink data-selected:border-accent data-selected:text-accent; }
+  .table { @apply my-5 overflow-x-auto; }
+  .table table { @apply my-0; }
+
+  /* Parts of UI SDK, which come without a look */
+  [data-slot="button"] { @apply inline-flex h-10 items-center rounded-lg bg-action px-4 font-semibold text-white hover:brightness-110; }
+  [data-slot="menu-content"] { @apply z-40 min-w-48 rounded-xl border border-line bg-panel p-1.5 text-ink shadow-xl outline-none; }
+  [data-slot="menu-item"] { @apply flex cursor-pointer rounded-lg px-3 py-1.5 text-[15px] text-ink outline-none data-highlighted:bg-chosen; }
+  [data-slot="dialog-backdrop"], [data-slot="drawer-backdrop"] { @apply bg-black/45; }
+  [data-slot="drawer-content"] { @apply h-full w-[300px] max-w-[85vw] overflow-y-auto border-r border-line bg-panel px-3 py-4 text-ink outline-none; }
+  .search-window { @apply fixed top-[10vh] left-1/2 m-0 w-[min(680px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-2xl border border-line bg-panel text-ink shadow-2xl outline-none; }
+  .search-field { @apply flex items-center gap-3 border-b border-line px-4 text-soft; }
+  .search-field input { @apply h-13 w-full bg-transparent text-lg text-ink outline-none placeholder:text-soft; }
+  .search-note { @apply px-5 py-6 text-soft; }
+  [data-slot="command-list"] { @apply max-h-[60vh] overflow-y-auto p-2 empty:hidden; }
+  [data-slot="command-item"] { @apply flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 data-highlighted:bg-chosen; }
+  [data-slot="command-item"] svg { @apply text-accent; }
+  [data-slot="command-item"] em { @apply text-sm whitespace-nowrap text-soft not-italic; }
+  .hit { @apply min-w-0 flex-1; }
+  .hit strong, .hit small { @apply block truncate; }
+  .hit small { @apply text-sm text-soft; }
+}
+
+.prose {
+  --tw-prose-body: var(--color-ink); --tw-prose-headings: var(--color-ink); --tw-prose-links: var(--color-accent);
+  --tw-prose-bold: var(--color-ink); --tw-prose-code: var(--color-ink); --tw-prose-counters: var(--color-soft);
+  --tw-prose-bullets: var(--color-soft); --tw-prose-hr: var(--color-line); --tw-prose-quotes: var(--color-soft);
+  --tw-prose-quote-borders: var(--color-line); --tw-prose-th-borders: var(--color-line); --tw-prose-td-borders: var(--color-line);
+  --tw-prose-captions: var(--color-soft); --tw-prose-pre-code: var(--color-ink); --tw-prose-pre-bg: transparent;
+  max-width: none;
+}
+.prose :not(pre) > code { @apply rounded bg-inset px-1.5 py-0.5 text-[0.88em] font-normal wrap-anywhere; }
+.prose :not(pre) > code::before, .prose :not(pre) > code::after { content: none; }
+.prose :is(h2, h3, h4) > a { @apply font-[inherit] text-ink no-underline; }
+.prose a { @apply no-underline hover:underline; }
+.prose a.card { @apply no-underline; }
+.prose td code { @apply whitespace-nowrap; }
