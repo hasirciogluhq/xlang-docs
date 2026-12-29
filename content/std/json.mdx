@@ -86,6 +86,27 @@ tea = 3
 coffee = 4
 ```
 
+`jsonMembers` gives the elements of an array too; they have no key:
+
+```xlang
+from "std" import String, jsonMembers, jsonPointerGet, jsonText, println
+
+@entry fn main() -> i32 {
+    local text = String(r#"{"tags": ["a", "b", "c"]}"#)
+    local tags = jsonMembers(&text, jsonPointerGet(&text, &String("/tags")).at)
+    println("{}", tags.length())
+    for tag in tags { println("{}", jsonText(&text, tag.at, tag.end)) }
+    return 0
+}
+```
+
+```output
+3
+a
+b
+c
+```
+
 ## Into a struct
 
 ```xlang

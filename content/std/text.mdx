@@ -74,6 +74,21 @@ notes.txt
 
 The first ones exist for `str` as functions: `split(text, ",")`, `trim(text)`.
 
+`lines()` drops the line ends. A line end at the very end of the text adds no empty line:
+
+```xlang
+from "std" import String, println
+
+@entry fn main() -> i32 {
+    println("{} {} {}", String("a\nb").lines().length(), String("a\nb\n").lines().length(), String("a\n\nb").lines().length())
+    return 0
+}
+```
+
+```output
+2 2 3
+```
+
 ## Numbers and text
 
 ```xlang

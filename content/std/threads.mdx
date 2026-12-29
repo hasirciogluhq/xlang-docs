@@ -140,7 +140,7 @@ fn produce(arg: *void) {
 | `Once`: `onceRun(&once, f)` | exactly one time |
 | `sleepMs(ms)`, `threadYield()`, `threadId()` | |
 
-All of the lock types are ready when they are zero: no `init`, no `destroy`.
+All of the lock types are ready when they are zero: no `init`, no `destroy`. Alone, a lock is made with `local lock = Mutex { }` or `global lock: Mutex`.
 
 ## Rules
 
