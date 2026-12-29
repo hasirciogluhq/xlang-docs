@@ -1,0 +1,96 @@
+---
+title: This program
+description: Load a plugin or a system library into the running program with xl-dl, find its functions and call them.
+---
+
+## A plugin
+
+`plugin.xl`:
+
+```xlang module
+export(c) fn add(a: i32, b: i32) -> i32 { return a + b }
+export(c) fn halve(x: f64) -> f64 { return x / 2.0 }
+```
+
+```bash
+xlc plugin.xl --emit=shared -o libplugin.so
+```
+
+The program that loads it:
+
+```xlang norun warns
+from "std" import Result, println
+from "github.com/hasirciogluhq/xl-dl" import Args, LoadError, open
+
+@entry fn main() -> i32 {
+    switch open("./libplugin.so") {
+        case Result.Err(error) {
+            println("cannot load it: {}", &error.message)
+            return 1
+        }
+        case Result.Ok(library) {
+            local add = library.symbol("add").unwrap()
+            println("{}", add.call(2, 40) as i32)
+
+            local x = Args()
+            x.f64(5.0)
+            local halve = library.symbol("halve").unwrap()
+            println("{}", halve.invokeF64(&x))
+            return 0
+        }
+    }
+}
+```
+
+It prints 42 and 2.5. The library is unloaded when `library` is dropped.
+
+## Names
+
+| Name | Does |
+| --- | --- |
+| `open(path)` | loads a file; the path is never searched |
+| `openSystem(name)` | loads a library of the system, such as `user32.dll` or `libm.so.6` |
+| `openMemory(bytes)` | loads a library that is in memory |
+| `openMapped(path)`, `openMappedMemory(bytes)` | the same with the loader of xl-dl |
+| `library.symbol(name)`, `has(name)` | finds a function or a variable |
+| `library.close()` | unloads now |
+| `symbol.address` | where it is |
+| `symbol.call(a, b, ...)` | up to four whole numbers or pointers, gives a `u64` |
+| `Args` with `invoke`, `invokeF64`, `invokeF32` | up to eight values with floats |
+| `fileName("plugin")` | `libplugin.so`, `libplugin.dylib` or `plugin.dll` |
+| `threadDone()` | ends the thread-local variables of a thread, see below |
+
+## The loader of the system or that of xl-dl
+
+| | `open`, `openMemory` | `openMapped`, `openMappedMemory` |
+| --- | --- | --- |
+| Who loads | Windows, macOS, or the C library of Linux | xl-dl |
+| Known to the system | yes: debuggers show names | no: `GetModuleHandle` and `dladdr` do not find it |
+| From memory | through a private temporary file, `memfd_create` on Linux | without a file for the library |
+| Choose it | as a rule | when the file must not be written, or the system has no loader |
+
+Both give the same `Library`. What the library depends on is loaded by the system in both ways.
+
+Differences of a mapped library:
+
+| System | To know |
+| --- | --- |
+| Windows | C++ exceptions of the Microsoft runtime cannot be caught inside it; `__try` and `try` of xlang can |
+| macOS | C++ exceptions need macOS 14; libraries with Objective-C or Swift classes are refused |
+| Linux | compile the library with `-fPIC` and without `-ftls-model=initial-exec` |
+
+## Linux
+
+A program is static by default and has no loader of the system. Then `open` uses the loader of xl-dl and takes libraries that need no C library, such as those of `xlc --emit=shared`. For all others build the program with `--crt=dynamic -DxlDlSystem=true`.
+
+Without a C library, call `threadDone()` at the end of each thread that used a library. With one, start threads that enter C code with `pthread_create`.
+
+## Rules
+
+- Call through `call` or `Args`. A cast of the address to `fn(...)` uses the convention of xlang; the one of C is `fn(c)(...)`.
+- A pointer into a library is wrong after the library is unloaded.
+- Loading runs code of the library.
+
+## Related
+
+[Another process](/packages/dynamic-loading/other-process/), [Calling C](/guides/c/), [All names](/packages/dynamic-loading/reference/)

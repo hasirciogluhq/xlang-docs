@@ -1,0 +1,154 @@
+---
+title: From a kernel
+description: Map DLLs, dylibs and programs into a user process from your own kernel or from a Windows driver with xl-dl/kernel.
+---
+
+`xl-dl/kernel` is the loader for code that runs in a kernel. It uses no standard library, allocates nothing and makes no system call. It works in a Windows driver (`--emit=driver`) and in a kernel of your own (`x86_64-unknown-none`, `aarch64-unknown-none`).
+
+The image goes into the user space of a process. None of its code runs in the kernel.
+
+| Function | Maps | Import from |
+| --- | --- | --- |
+| `mapPe` | a DLL of Windows | `xl-dl/kernel/library` |
+| `mapMach` | a dylib of macOS | `xl-dl/kernel/library` |
+| `setup` | a Linux program with its libraries, stack and thread-local storage | `xl-dl/kernel` |
+| `addThread` | the thread-local block of one more thread | `xl-dl/kernel` |
+
+## Say which process: `Space`
+
+The loader never touches memory by itself. It asks a `Space`, and **your `Space` decides which process gets the image**:
+
+| Method | Must do |
+| --- | --- |
+| `pageSize()` | give the size of a page |
+| `reserve(at, size)` | give zeroed memory at `at`, or anywhere when `at` is 0; return the address or 0 |
+| `write(at, source, n)` | copy from the kernel to the process |
+| `read(at, into, n)` | copy from the process to the kernel |
+| `protect(at, size, access)` | set the final access: a sum of `READ`, `WRITE` and `EXECUTE` |
+
+All addresses are those of the target process. The process must be stopped, not started yet, or be the one that made the request: pages are written before they get their access. On arm64 `protect` also cleans the data cache and drops the instruction cache of new code.
+
+## Say where imports are: `Modules`
+
+A DLL imports functions of other DLLs. `mapPe` asks a `Modules` for each:
+
+| Method | Must give |
+| --- | --- |
+| `open(name)` | a handle of the DLL, `nil` when it is not there |
+| `named(module, name)` | the address of the function in the target process, or 0 |
+| `numbered(module, ordinal)` | the same for an import by number |
+
+For a dylib `mapMach` asks a `Symbols` in the same way.
+
+## Map a DLL
+
+```xlang module nostd target=x86_64-unknown-none
+from "github.com/hasirciogluhq/xl-dl/elf" import Space
+from "github.com/hasirciogluhq/xl-dl/kernel/library" import mapPe, newLoad
+from "github.com/hasirciogluhq/xl-dl/pe" import emptyPe, exported, Modules, PeFault
+
+struct Mapped {
+    base: u64
+    entry: u64          // `DllMain`, or 0
+    start: u64          // the export `start`, or 0
+    fault: PeFault
+}
+
+/// Maps the DLL of `size` bytes at `file` into the process behind `space`.
+/// `work` is kernel memory of `workSize` bytes, at least as large as the image.
+export fn mapLibrary(space: Space, modules: Modules, file: *u8, size: u64, work: *u8, workSize: u64) -> Mapped {
+    local load = newLoad(work, workSize)
+    local image = emptyPe()
+    local fault = mapPe(space, file, size, &load, modules, &image)
+    if fault != PeFault.None { return Mapped { base: 0, entry: 0, start: 0, fault: fault } }
+    return Mapped {
+        base: image.target,
+        entry: image.entry == 0 ? 0 as u64 : image.target + image.entry,
+        start: exported(&image, "start\0".ptr).address,
+        fault: fault
+    }
+}
+```
+
+`Load` has the choices for one library:
+
+| Field | Meaning |
+| --- | --- |
+| `base` | where it goes; 0 lets the `Space` choose |
+| `work`, `workSize` | kernel memory where the image is built before it is copied |
+| `threadSlot` | the slot of the DLL's thread-local variables |
+| `threadFunction`, `threadKey` | the same for a dylib |
+| `missing` | after an error: the name of the library or function that was not found |
+
+`mapPe` checks, relocates, links, copies and protects. It does not run anything. The process has to call `DllMain`, or the initializers of a dylib, in user mode.
+
+## A Windows driver
+
+[examples/driver](https://github.com/hasirciogluhq/xl-dl/tree/main/examples/driver) is a complete driver and its program. The program sends a DLL, the driver maps it into the process that asked and answers with the address and `DllMain`. It was run on x86-64 Windows with test signing, with a DLL that has thread-local variables.
+
+| File | Does |
+| --- | --- |
+| `driver.xl` | takes the request and calls `mapPe` |
+| `space.xl` | `Space` over `ZwAllocateVirtualMemory` and `ZwProtectVirtualMemory` |
+| `device.xl`, `protocol.xl` | the device and the form of a request |
+| `imports.xl` | resolves the imports in the program, for the driver |
+| `slot.xl` | gets a slot for thread-local variables from Windows |
+| `client.xl` | loads the driver, sends the DLL, calls its functions |
+| `plugin.xl` | the DLL |
+
+`ProcessSpace` of the example stands for the calling process. A driver runs in the context of the caller while it handles a request, so that process is the one it can write to directly.
+
+Build it with the `kernel` package of the compiler repository, `test/e2e/driver/kernel`:
+
+```bash
+xlc driver.xl -M github.com/hasirciogluhq/xl-dl=../../src -M kernel=XLC/test/e2e/driver/kernel \
+    --target x86_64-pc-windows-msvc --emit=driver -O2 -o mapper.sys
+```
+
+Use a virtual machine for tests: a bug in a driver stops Windows. A machine loads a driver of your own only with test signing switched on or with a signature from Microsoft.
+
+## A kernel of your own
+
+`setup` makes a new process ready to run a Linux program:
+
+```xlang module nostd target=x86_64-unknown-none
+import * from "github.com/hasirciogluhq/xl-dl/kernel"
+
+const STACK_TOP: u64 = 0x7ffffff000
+const STACK_SIZE: u64 = 0x100000
+
+/// Fills the empty address space behind `space` with the program at `file`.
+/// `start` gets the entry, the stack pointer and the thread pointer for the jump to user mode.
+export fn prepare(space: Space, file: *u8, size: u64, random: *u8, start: *Start) -> Fault {
+    local program = emptyImage()
+    local fault = parse(file, size, &program)
+    if fault != Fault.None { return fault }
+    local images: [*Image; 1] = [&program]
+    local plan = newPlan(&images[0], 1, STACK_TOP, STACK_SIZE)
+    plan.random = random
+    plan.path = "/bin/program"
+    return setup(space, &plan, start)
+}
+```
+
+A program starts in one of three ways:
+
+| The file | What you do |
+| --- | --- |
+| is static | nothing more |
+| names an interpreter, such as `ld-linux-x86-64.so.2` | read `interpreterPath`, parse that file too and set `plan.interpreter`; programs built against glibc run this way |
+| needs libraries that you want to link in the kernel | put them after the program in `images`; their initializers run in user mode before the program |
+
+Other fields of `Plan`: `arguments`, `environment`, `userId`, `groupId`, `programBase`, `libraryBase`. The stack has the layout of Linux: arguments, environment, auxiliary vector.
+
+[examples/kernel/kernel.xl](https://github.com/hasirciogluhq/xl-dl/blob/main/examples/kernel/kernel.xl) is a whole x86-64 kernel that does this in QEMU, with page tables, user mode and system calls.
+
+## Limits
+
+- A Linux kernel module or a macOS kernel extension cannot be written with it: xlc does not build those.
+- Indirect functions (`STT_GNU_IFUNC`) of libraries that the kernel links are refused.
+- Finalizers of libraries that the kernel links do not run.
+
+## Related
+
+[Another process](/packages/dynamic-loading/other-process/), [Windows drivers](/guides/windows-drivers/), [Bare metal](/guides/bare-metal/)

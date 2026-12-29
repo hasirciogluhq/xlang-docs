@@ -1,6 +1,6 @@
 ---
 title: Dynamic loading
-description: Load shared libraries and plugins at run time with xl-dl, call their functions, and load programs in a kernel.
+description: Load DLLs and shared libraries with xl-dl into another process, into the user space of a process from a kernel or a driver, or into the program itself.
 ---
 
 <Package name="xl-dl" />
@@ -9,68 +9,66 @@ description: Load shared libraries and plugins at run time with xl-dl, call thei
 xl pkg install github.com/hasirciogluhq/xl-dl
 ```
 
-## A plugin
+xl-dl has its own loader. It reads the file, maps its sections, relocates them, links the imports and sets the access of the pages. The loader does not care whose memory that is, so the same code loads into three places:
 
-`plugin.xl`, built with `xlc plugin.xl --emit=shared -o libplugin.so`:
+| Load into | Call | Runs on | Page |
+| --- | --- | --- | --- |
+| Another running process | `openInto(pid, path)` | Windows x86-64 | [Another process](/packages/dynamic-loading/other-process/) |
+| A process, from a kernel or a Windows driver | `mapPe`, `mapMach`, `setup` | x86-64 and arm64 | [From a kernel](/packages/dynamic-loading/kernel/) |
+| The program itself | `open`, `openMapped`, `openMemory` | Linux, macOS, Windows | [This program](/packages/dynamic-loading/this-program/) |
 
-```xlang module
-export(c) fn add(a: i32, b: i32) -> i32 { return a + b }
-export(c) fn halve(x: f64) -> f64 { return x / 2.0 }
-```
+## Another process in one program
 
-The program that loads it:
+Build a DLL, start the target, give its process id:
 
-```xlang norun warns
-from "std" import Result, println
-from "github.com/hasirciogluhq/xl-dl" import Args, LoadError, open
+```xlang target=x86_64-pc-windows-msvc warns
+from "std" import println, Result
+from "std/os" import args
+from "github.com/hasirciogluhq/xl-dl/inject" import openInto
 
-@entry fn main() -> i32 {
-    switch open("./libplugin.so") {
+@entry fn main(argc: i32, argv: **u8) -> i32 {
+    local given = args.fromArgv(argc, argv)
+    if given.length() != 3 {
+        println("usage: inject PID FILE.dll")
+        return 2
+    }
+    local pid: u32 = 0
+    for c in given.get(1).asStr() {
+        if c < b'0' || c > b'9' { return 2 }
+        pid = pid * 10 + (c - b'0') as u32
+    }
+    switch openInto(pid, given.get(2).asStr()) {
         case Result.Err(error) {
-            println("cannot load it: {}", &error.message)
+            println("not loaded: {}", &error.message)
             return 1
         }
-        case Result.Ok(library) {
-            local add = library.symbol("add").unwrap()
-            println("{}", add.call(2, 40) as i32)
-
-            local x = Args()
-            x.f64(5.0)
-            local halve = library.symbol("halve").unwrap()
-            println("{}", halve.invokeF64(&x))
+        case Result.Ok(injected) {
+            println("the DLL is at {} in process {}", injected.base, pid)
             return 0
         }
     }
 }
 ```
 
-The library can be written in any language that exports C functions. It is unloaded when `library` is dropped.
+The DLL is detached and freed in the target when `injected` is dropped, here at the end of the program. Keep the value for as long as the DLL has to stay.
 
-## Names
+## What a file can be
 
-| Name | Does |
-| --- | --- |
-| `open(path)` | loads a file; the path is never searched |
-| `openSystem(name)` | loads a library of the system, such as `user32.dll` |
-| `openMemory(bytes)` | loads a library that is in memory |
-| `library.symbol(name)`, `has(name)` | finds a function or a variable |
-| `symbol.call(a, b, ...)` | up to four whole numbers or pointers, gives a `u64` |
-| `Args` with `invoke`, `invokeF64`, `invokeF32` | up to eight values with floats |
-| `fileName("plugin")` | `libplugin.so`, `libplugin.dylib` or `plugin.dll` |
+| Format | Files | Into |
+| --- | --- | --- |
+| PE | `.dll` for Windows | another process, a process from a kernel or driver, this program |
+| ELF | `.so` and programs for Linux | a process a kernel creates, this program |
+| Mach-O | `.dylib` for macOS | a process from a kernel, this program |
 
-## Rules
+The language the file was written in does not matter: xlang, C, C++, Rust or any other that makes such a file.
 
-- Call through `call` or `Args`. A cast of the address to `fn(...)` uses the convention of xlang, not that of C.
-- Pointers into a library are wrong after it is unloaded.
-- On Linux a program is static by default and has no loader. It can load libraries that need no C library, such as those of `xlc --emit=shared`. For all others build with `--crt=dynamic -DxlDlSystem=true`.
-- Loading runs code of the library. Load only files you trust.
+## Common rules
 
-`openMapped` loads with the loader of the package instead of that of the system. The [readme](https://github.com/hasirciogluhq/xl-dl) describes the differences.
-
-## In a kernel
-
-`xl-dl/kernel` maps a program and its libraries into a process that your kernel creates: segments, relocations, thread-local storage, stack, entry. It needs no standard library and does not trust the file. The repository has [a kernel that runs in QEMU](https://github.com/hasirciogluhq/xl-dl/blob/main/examples/kernel/kernel.xl) and a Windows driver.
+- The CPU of the file and of the target must be the same: x86-64 or arm64, 64-bit only.
+- A file that asks for memory that is writable and executable at once is refused.
+- The file is checked before it is used: every offset in it is tested against the size of the file.
+- Load only files you trust, and only into processes you may change. Code of the file runs with the rights of the target.
 
 ## Related
 
-[All names](/packages/dynamic-loading/reference/), [Calling C](/guides/c/), [Bare metal](/guides/bare-metal/)
+[Another process](/packages/dynamic-loading/other-process/), [From a kernel](/packages/dynamic-loading/kernel/), [This program](/packages/dynamic-loading/this-program/), [All names](/packages/dynamic-loading/reference/)

@@ -1,0 +1,108 @@
+---
+title: Another process
+description: Map a DLL by hand into a running Windows process with openInto - what is set up, how to find symbols, how it ends, errors and limits.
+---
+
+`openInto(pid, path)` maps a DLL into another running process. xl-dl maps the image itself, and `DllMain` and thread-local variables work as after a load by Windows. It runs on Windows x86-64.
+
+## The DLL
+
+```xlang target=x86_64-pc-windows-msvc
+@library("kernel32") declare fn GetCurrentProcessId() -> u32
+
+global process: u32 = 0
+@threadLocal global calls: i32 = 40
+
+/// Runs in the target when the DLL is attached.
+@init fn attach() { process = GetCurrentProcessId() }
+
+/// Runs in the target when the DLL is detached.
+@fini fn detach() { process = 0 }
+
+/// Counts per thread, from 41 on.
+export(c) fn bump() -> i32 {
+    calls += 1
+    return calls
+}
+```
+
+```bash
+xlc plugin.xl --target x86_64-pc-windows-msvc --emit=shared -O2 -o plugin.dll
+```
+
+## The program that loads it
+
+```xlang target=x86_64-pc-windows-msvc warns
+from "std" import println, Result
+from "github.com/hasirciogluhq/xl-dl/inject" import openInto
+
+/// Loads plugin.dll into the process `pid` and takes it out again.
+fn visit(pid: u32) -> bool {
+    switch openInto(pid, "plugin.dll") {
+        case Result.Err(error) {
+            println("not loaded: {}", &error.message)
+            return false
+        }
+        case Result.Ok(injected) {
+            println("base {}", injected.base)
+            println("bump is at {} in the target", injected.symbol("bump"))
+            println("has other: {}", injected.has("other"))
+            injected.close()
+            return true
+        }
+    }
+}
+
+@entry fn main() -> i32 { return visit(4242) ? 0 : 1 }
+```
+
+## Names
+
+| Name | Gives |
+| --- | --- |
+| `openInto(pid: u32, path: str)` | `Result<Injected, LoadError>` |
+| `injected.base` | the address of the DLL in the target |
+| `injected.symbol(name)` | the address of an export in the target, 0 when there is none |
+| `injected.has(name)` | whether the export exists |
+| `injected.close()` | detaches in every thread and frees the memory; dropping `injected` does the same |
+
+An address from `symbol` is valid in the target only. Calling it in your own program is a crash. That is why `Injected` has no `call`. To make the DLL do something, start it from `@init`, or talk to it through a pipe, a socket or shared memory.
+
+## What happens in the target
+
+1. The process is opened with all access rights. Windows refuses when the caller may not have them.
+2. The DLL is parsed and checked in the caller.
+3. Memory for the image is reserved in the target. The image is relocated to that address and copied, section by section.
+4. Imports are linked to the modules of the target. A module that the target lacks is loaded there first.
+5. Each section gets its final access. Code is never writable.
+6. The exception table is registered, so `try` of xlang, `__try` and C++ exceptions find their handlers.
+7. The target loads a small companion DLL, which xl-dl writes to a temporary file. Windows calls the companion for the process and for each thread, and the companion passes the calls on: thread-local storage, then `DllMain`.
+
+Because of step 7 every thread has its own block of thread-local variables, also the threads that existed before and those that start later.
+
+`close()` goes the other way: detach, exception table, memory, temporary file.
+
+## Errors
+
+`LoadError` has `kind`, `code` (the error number of Windows) and `message`.
+
+| `kind` | Reason |
+| --- | --- |
+| `NotFound` | there is no file at `path` |
+| `System` | the process does not exist or cannot be opened, it refused memory, or `DllMain` returned false |
+| `Architecture` | the DLL is for another CPU |
+| `Format` | not a DLL, a .NET library, or a section that is writable and executable |
+| `Dependency` | a library or a function that the DLL imports is not there; `message` names it |
+| `ThreadLocal` | the target has no slot left for thread-local variables |
+
+## Limits
+
+- x86-64 only, for the caller, the target and the DLL.
+- Names of the kind `api-ms-win-*`, which includes the C runtime of Windows, are not followed. Link the C runtime into the DLL (`/MT`), or load into a process that uses the same runtime. A DLL of xlang without the C runtime has no such imports.
+- Windows does not list the image: `GetModuleHandle` does not find it. It does list the companion.
+- Rights and signature policies of the target stay in force. A process that takes only signed DLLs refuses the companion, and `openInto` returns the error.
+- On Linux and macOS the module is empty: put the import and its use under `#if os == "windows"`.
+
+## Related
+
+[Dynamic loading](/packages/dynamic-loading/), [From a kernel](/packages/dynamic-loading/kernel/), [Processes](/std/processes/)
