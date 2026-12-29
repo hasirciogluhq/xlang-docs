@@ -1,0 +1,7 @@
+{
+  "groups": [
+    { "title": "Bare metal", "pages": ["index", "entry-and-stack"] },
+    { "title": "CPUs", "pages": ["x86-64", "arm64"] },
+    { "title": "Topics", "pages": ["memory-and-devices", "assembly", "threads-and-hooks"] }
+  ]
+}

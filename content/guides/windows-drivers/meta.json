@@ -1,0 +1,6 @@
+{
+  "groups": [
+    { "title": "Windows drivers", "pages": ["index", "devices", "memory"] },
+    { "title": "Behaviour", "pages": ["threads-and-timers", "failure", "imports-and-c"] }
+  ]
+}

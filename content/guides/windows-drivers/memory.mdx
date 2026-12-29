@@ -1,0 +1,143 @@
+---
+title: Kernel memory
+description: Pool, the memory of the calling process, IRQL, and pageable or discardable code.
+---
+
+The functions below are in the `kernel` package (test/e2e/driver/kernel of the compiler repository).
+
+## Pool
+
+| Call | Meaning |
+| --- | --- |
+| `poolAlloc(size, align)` | zeroed non-paged pool, `nil` when there is none; `align` up to 4096 |
+| `poolFree(p)` | frees it; `nil` is nothing |
+| `new T`, `delete p` | the same pool; `new` without memory is a panic |
+| `liveBlocks()` | blocks not freed: 0 at the end of `unload`, or the driver leaks |
+
+Where the program can ask for memory, use `poolAlloc` and answer `STATUS_INSUFFICIENT_RESOURCES` on `nil`.
+
+## The memory of the caller
+
+An address a program gives can be wrong, or become wrong while you use it.
+
+| Call | Meaning |
+| --- | --- |
+| `copyFromUser(to, source, size)` | checks and copies from the caller; returns a status |
+| `copyToUser(to, source, size)` | the same, the other way |
+
+Call them in the context of the caller at PASSIVE_LEVEL. **Copy once, then check and use your copy**: the program can change the original at any time. A bad kernel address, or an access at DISPATCH_LEVEL, is a bug check, not an error.
+
+## IRQL
+
+| Level | What runs there | May use |
+| --- | --- | --- |
+| PASSIVE (0) | dispatch routines, system threads | paged code, waiting |
+| DISPATCH (2) | deferred routines, under a spin lock | non-paged memory only, no waiting |
+
+## Sections
+
+| Form | Meaning |
+| --- | --- |
+| `@section("PAGE") fn` | pageable code: only below DISPATCH_LEVEL |
+| `@section("INIT") fn` | discarded after load; only the entry and `@init` may call it |
+
+A section holds code or data, not both.
+
+## A whole driver (`driver.xl`)
+
+It turns bytes of the caller to upper case in place. The control code is `METHOD_NEITHER` (the low two bits are 3), so the driver gets the caller's address.
+
+```xlang file title="codes.xl"
+export const CODE_UPPER: u32 = 0x22 << 16 | 0x800 << 2 | 3
+```
+
+```xlang fragment
+from "kernel" import DriverObject, DeviceObject, UnicodeString, Irp, Status, STATUS_SUCCESS, STATUS_INVALID_PARAMETER,
+    STATUS_INVALID_DEVICE_REQUEST, STATUS_INSUFFICIENT_RESOURCES, MAJOR_CREATE, MAJOR_CLOSE, MAJOR_DEVICE_CONTROL,
+    createDevice, deleteDevice, completeRequest, copyFromUser, copyToUser, poolAlloc, poolFree, succeeded,
+    liveBlocks, logNumber
+from "codes" import CODE_UPPER
+
+const NAME: str = "\\Device\\demo"
+const LINK: str = "\\??\\demo"
+/// No request makes the driver take more pool than this.
+const UPPER_MAX: u32 = 65536
+
+export(c) fn openClose(device: *DeviceObject, irp: *Irp) -> Status {
+    return completeRequest(irp, STATUS_SUCCESS, 0)
+}
+
+@section("PAGE") fn upper(address: *void, size: u32) -> Status {
+    if size == 0 || size > UPPER_MAX { return STATUS_INVALID_PARAMETER }
+    local bytes = poolAlloc(size as usize, 1) as *u8
+    if bytes == nil { return STATUS_INSUFFICIENT_RESOURCES }
+    defer poolFree(bytes as *void)
+    local status = copyFromUser(bytes as *void, address, size as usize)
+    if !succeeded(status) { return status }
+    for i in 0..size as usize {
+        if bytes[i] >= b'a' && bytes[i] <= b'z' { bytes[i] -= 32 }
+    }
+    return copyToUser(address, bytes as *void, size as usize)
+}
+
+export(c) fn control(device: *DeviceObject, irp: *Irp) -> Status {
+    local request = &irp.stack.deviceControl
+    local status = STATUS_INVALID_DEVICE_REQUEST
+    if request.code == CODE_UPPER { status = upper(request.userInput, request.inputLength) }
+    return completeRequest(irp, status, 0)
+}
+
+export(c) fn unload(driver: *DriverObject) {
+    deleteDevice(driver.deviceObject, LINK)
+    logNumber("demo: blocks left ", liveBlocks())
+}
+
+@entry fn driverEntry(driver: *DriverObject, registryPath: *UnicodeString) -> Status {
+    local device: *DeviceObject = nil
+    local status = createDevice(driver, NAME, LINK, 0, &device)
+    if !succeeded(status) { return status }
+    driver.majorFunction[MAJOR_CREATE] = openClose
+    driver.majorFunction[MAJOR_CLOSE] = openClose
+    driver.majorFunction[MAJOR_DEVICE_CONTROL] = control
+    driver.unload = unload
+    return STATUS_SUCCESS
+}
+```
+
+## The program (`client.xl`)
+
+Exit 0, or the step that failed.
+
+```xlang nostd target=x86_64-pc-windows-msvc title="client.xl"
+from "codes" import CODE_UPPER
+
+@library("kernel32") declare fn CreateFileA(name: *u8, access: u32, share: u32, security: *void, mode: u32, flags: u32, template: *void) -> *void
+@library("kernel32") declare fn DeviceIoControl(device: *void, code: u32, input: *void, inputSize: u32, output: *void, outputSize: u32,
+    returned: *u32, overlapped: *void) -> i32
+
+@entry fn main() -> i32 {
+    local device = CreateFileA("\\\\.\\demo\0".ptr, 0xc0000000, 0, nil, 3, 0, nil)
+    if device as isize == -1 { return 1 }
+    local text: [u8; 6] = "xlang"
+    local returned: u32 = 0
+    if DeviceIoControl(device, CODE_UPPER, &text as *void, 5, nil, 0, &returned, nil) == 0 { return 2 }
+    if text[0] != b'X' || text[4] != b'G' { return 3 }
+    // A bad address is an error of the request, not a crash.
+    if DeviceIoControl(device, CODE_UPPER, nil, 5, nil, 0, &returned, nil) != 0 { return 4 }
+    return 0
+}
+```
+
+## Build and load
+
+```bash
+xlc driver.xl -M kernel=xlc/test/e2e/driver/kernel xlc/test/e2e/driver/kernel/ntoskrnl.def \
+    --emit=driver --target x86_64-pc-windows-msvc -O2 -o demo.sys
+xlc client.xl --target x86_64-pc-windows-msvc -o client.exe
+```
+
+The driver needs test signing or a Microsoft signature, and belongs in a virtual machine. Signing and `sc` commands: [Windows drivers](/guides/windows-drivers/).
+
+## Related
+
+[Devices](/guides/windows-drivers/devices/), [Failure](/guides/windows-drivers/failure/), [Defer](/language/defer/)

@@ -1,0 +1,78 @@
+---
+title: Failure in a driver
+description: What a panic does in the kernel, how to refuse to start, and which checks remain.
+---
+
+## Two kinds of failure
+
+| Kind | Example | What happens |
+| --- | --- | --- |
+| Expected | no memory, a bad address of the caller, a wrong length | return an NTSTATUS |
+| Bug | index out of bounds, `assert`, `panic`, division by zero | the machine stops with a bug check |
+
+The `kernel` package (test/e2e/driver/kernel of the compiler repository) registers the role `panic`: it prints the message and calls `KeBugCheckEx` with `PANIC_BUG_CHECK` (`0xe0584c00`). The first parameter is the address of the message. No `try` catches it.
+
+| Without a `panic` role | A failed check is a fast fail (`int 0x29`, `brk 0xf003`): bug check `0x139`, parameter 7 |
+| --- | --- |
+| Your own role | `register(panic) fn name(message: *u8) -> never` replaces the package's |
+
+`new` needs the role `alloc` and `delete` the role `free`; the package gives both.
+
+## Checks the compiler keeps
+
+- Array and slice indexes are checked. A write through a raw pointer is not.
+- A stack frame over 12288 bytes, AVX, `syscall`, a thread-local and an import from a user-mode library are errors.
+- Every function has unwind data, so the kernel can walk the stack.
+- xlang code has no `/GS` stack cookie.
+
+## `try` around the caller's memory
+
+`copyFromUser` and `copyToUser` use `try` to turn an exception into a status. A `try` catches error statuses of the kernel only. Keep only the access in it, copy once, and check the copy. A bad kernel address is a bug check before any handler runs.
+
+## Refusing to start
+
+A negative status from the entry runs the `@fini` functions, and Windows unloads the image. `unload` is not called.
+
+## A whole driver
+
+It refuses to start when the registry path is longer than a limit. `@fini` frees its table both after a refusal and after an unload.
+
+```xlang fragment
+from "kernel" import DriverObject, UnicodeString, Status, STATUS_SUCCESS, STATUS_INVALID_PARAMETER, log, logNumber,
+    liveBlocks
+
+struct Table { rows: [u64; 100] }
+global table: *Table = nil
+
+export(c) fn unload(driver: *DriverObject) { log("demo: unload") }
+
+@init fn prepare() { table = new Table { rows: [7; 100] } }
+
+@fini fn finish() {
+    delete table
+    logNumber("demo: blocks left ", liveBlocks())
+}
+
+@entry fn driverEntry(driver: *DriverObject, registryPath: *UnicodeString) -> Status {
+    if registryPath.length > 400 { return STATUS_INVALID_PARAMETER }
+    // With an index of 100 or more this line would be a bug check.
+    logNumber("demo: row ", table.rows[(registryPath.length % 100) as usize] as i64)
+    driver.unload = unload
+    return STATUS_SUCCESS
+}
+```
+
+```bash
+xlc driver.xl -M kernel=xlc/test/e2e/driver/kernel xlc/test/e2e/driver/kernel/ntoskrnl.def \
+    --emit=driver --target x86_64-pc-windows-msvc -O2 -o demo.sys
+```
+
+A driver needs test signing or a Microsoft signature to load, and a driver with a bug stops the machine: test in a virtual machine only.
+
+## Find the fault
+
+In WinDbg, `!analyze -v` shows the stack; for `0xe0584c00`, `da <first parameter>` shows the message.
+
+## Related
+
+[Windows drivers](/guides/windows-drivers/), [Panics](/language/panics/), [Roles](/language/roles/), [Memory](/guides/windows-drivers/memory/)

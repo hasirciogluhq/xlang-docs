@@ -1,0 +1,6 @@
+{
+  "groups": [
+    { "title": "Cortex-M", "pages": ["index", "interrupts", "tasks"] },
+    { "title": "Hardware", "pages": ["floats-and-limits", "flash"] }
+  ]
+}

@@ -1,0 +1,128 @@
+---
+title: Flash a board
+description: Turn the ELF file into a raw image and write it to an STM32 with st-flash or openocd.
+---
+
+`xlc` writes an ELF file. A flash tool writes either that file or a raw image of the flash.
+
+**The `st-flash` and `openocd` commands below were not run by us, and no program here has run on a physical board.**
+
+## The addresses
+
+| Option | Value for STM32 | Meaning |
+| --- | --- | --- |
+| `-Wl,--image-base` | `0x08000000` | start of flash; the vector table comes first |
+| `-Wl,-Tdata` | `0x20000000` | start of RAM; `.data` is stored in flash and copied by `reset` |
+| `stack` in the vector table | `0x20020000` | top of 128 KiB of RAM; change it for your chip |
+
+## A whole program: blink (STM32F4DISCOVERY, LED on PD12)
+
+It toggles the LED every 500 ms and says so on USART1 (PA9, 115200 baud). It waits with the SysTick count flag, and assumes the 16 MHz clock the chip starts on.
+
+```xlang title="firmware.xl" nostd target=thumbv7em-none-eabi
+@repr(c) struct Vectors {
+    stack: usize
+    handlers: [fn(); 15]
+}
+
+@section(".vectors") const vectors: Vectors = Vectors {
+    stack: 0x20020000,
+    handlers: [reset, fault, fault, fault, fault, fault, fault, fault, fault, fault, fault, fault, fault, fault, fault]
+}
+
+declare global __data_load: u8
+declare global __data_start: u8
+declare global _edata: u8
+declare global __bss_start: u8
+declare global _end: u8
+
+@entry @naked fn reset() {
+    __builtin_asm("ldr r0, ={0}\nldr r1, ={1}\nldr r2, ={2}\n1:\ncmp r1, r2\nbcs 2f\nldrb r3, [r0]\nstrb r3, [r1]\nadd r0, r0, #1\nadd r1, r1, #1\nb 1b\n2:",
+                  in(sym) __data_load, in(sym) __data_start, in(sym) _edata)
+    __builtin_asm("ldr r1, ={0}\nldr r2, ={1}\nmov r3, #0\n1:\ncmp r1, r2\nbcs 2f\nstrb r3, [r1]\nadd r1, r1, #1\nb 1b\n2:\nbl {2}",
+                  in(sym) __bss_start, in(sym) _end, in(sym) main)
+}
+
+fn read(at: usize) -> u32 { return __builtin_atomicLoad(at as *u32, MemoryOrder.relaxed) }
+
+fn write(at: usize, v: u32) { __builtin_atomicStore(at as *u32, v, MemoryOrder.relaxed) }
+
+const RCC_AHB1: usize = 0x40023830
+const GPIOD: usize = 0x40020c00
+const USART1: usize = 0x40011000
+
+fn uartUp() {
+    write(RCC_AHB1, read(RCC_AHB1) | 1)                     // GPIOA
+    write(0x40023844, read(0x40023844) | (1 << 4))          // USART1
+    write(0x40020000, (read(0x40020000) & ~(3 << 18)) | (2 << 18))
+    write(0x40020024, (read(0x40020024) & ~(15 << 4)) | (7 << 4))
+    write(USART1 + 8, 139)
+    write(USART1 + 12, (1 << 13) | (1 << 3))
+}
+
+fn put(c: u8) {
+    while (read(USART1) & 0x80) == 0 { }
+    write(USART1 + 4, c as u32)
+}
+
+fn print(s: str) {
+    for c in s { put(c) }
+}
+
+fn fault() {
+    while true { }
+}
+
+fn waitMs(ms: u32) {
+    write(0xe000e014, 16000 - 1)
+    write(0xe000e018, 0)
+    write(0xe000e010, 5)                                    // on, CPU clock, no interrupt
+    for _ in 0..ms { while (read(0xe000e010) & (1 << 16)) == 0 { } }
+    write(0xe000e010, 0)
+}
+
+fn main() {
+    uartUp()
+    write(RCC_AHB1, read(RCC_AHB1) | (1 << 3))              // clock of GPIOD
+    write(GPIOD, (read(GPIOD) & ~(3 << 24)) | (1 << 24))    // PD12 as output
+    while true {
+        write(GPIOD + 0x18, 1 << 12)                        // set
+        print("on\n")
+        waitMs(500)
+        write(GPIOD + 0x18, 1 << 28)                        // reset
+        print("off\n")
+        waitMs(500)
+    }
+}
+```
+
+## Build
+
+```bash
+xlc firmware.xl --target thumbv7em-none-eabi \
+    --link-arg -Wl,--image-base=0x08000000 --link-arg -Wl,-Tdata=0x20000000 -o firmware
+llvm-objcopy -O binary firmware firmware.bin
+```
+
+`arm-none-eabi-objcopy -O binary` does the same. We ran the build and `llvm-objcopy`; QEMU ran the ELF file and printed `on` and `off`. QEMU does not show the LED.
+
+## Write it (not tried)
+
+With ST-LINK and [stlink](https://github.com/stlink-org/stlink):
+
+```bash
+st-flash --reset write firmware.bin 0x08000000
+```
+
+With [openocd](https://openocd.org/), which takes the ELF file:
+
+```bash
+openocd -f interface/stlink.cfg -f target/stm32f4x.cfg \
+    -c "program firmware verify reset exit"
+```
+
+A program that calls semihosting (`bkpt #0xab`) stops or faults on a board without a debugger that handles it. This one does not.
+
+## Related
+
+[Cortex-M](/guides/cortex-m/), [Interrupts](/guides/cortex-m/interrupts/), [Outputs](/compiler/outputs/)

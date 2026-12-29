@@ -1,0 +1,172 @@
+---
+title: Threads and hooks
+description: Thread-local globals without an OS, the roles panic, alloc and free, and which parts of the language work without a standard library.
+---
+
+## Roles
+
+A kernel gives the compiler the functions that a system would give.
+
+| Role | Signature | Needed by |
+| --- | --- | --- |
+| `register(panic)` | `fn(message: *u8) -> never` | a panic: a failed bounds check, `assert`, `panic`, division by zero |
+| `register(alloc)` | `fn(size: usize, align: usize) -> *void` | `new` |
+| `register(free)` | `fn(p: *void)` | `delete` |
+
+More on roles: [roles](/language/roles/).
+
+## Thread-locals
+
+`@threadLocal global x: T = c` is one variable for each CPU or kernel thread. The kernel sets up each block before the first use. Only x86-64 and arm64 have them; 32-bit arm is [E0801](/compiler/errors/E0801/).
+
+| Linker symbol | Address of |
+| --- | --- |
+| `__tls_image`, `__tls_image_end` | the first values, in the image |
+| `__tls_data` | the variables of the first CPU (reserved by the linker) |
+| `__tls_pointer` | the thread pointer of the first CPU |
+
+Set up: copy the image to the data, then load the thread pointer (`TPIDR_EL0` on arm64; on x86-64 write the address of `__tls_pointer` at `__tls_pointer` and put it in the FS base, MSR `0xc0000100`). Another CPU needs its own block at the same distance from its thread pointer, zeroed before the copy.
+
+## A whole program (arm64)
+
+```xlang title="kernel.xl" nostd target=aarch64-unknown-none
+@align(16) struct Stack { bytes: [u8; 16384] }
+global stack: Stack
+
+declare global __tls_image: u8
+declare global __tls_image_end: u8
+declare global __tls_data: u8
+declare global __tls_pointer: u8
+
+@threadLocal global number: u32 = 40
+
+// A heap that only grows. A real kernel keeps a free list.
+@align(16) struct Heap { bytes: [u8; 4096] }
+global heap: Heap
+global used: usize = 0
+global freed: u32 = 0
+
+@entry @naked fn start() {
+    __builtin_asm("adrp x0, {0}\nadd x0, x0, :lo12:{0}\nmov x1, #16384\nadd x0, x0, x1\nmov sp, x0", in(sym) stack)
+    __builtin_asm("bl {0}\n1:\nwfi\nb 1b", in(sym) kernelMain)
+}
+
+fn put(c: u8) {
+    __builtin_atomicStore(0x09000000 as usize as *u32, c as u32, MemoryOrder.relaxed)
+}
+
+fn print(s: str) {
+    for c in s { put(c) }
+}
+
+fn printNumber(n: u64) {
+    if n >= 10 { printNumber(n / 10) }
+    put(b'0' + (n % 10) as u8)
+}
+
+fn powerOff() {
+    while true { __builtin_asm("hvc #0", in("x0") 0x84000008 as u64) }
+}
+
+register(panic) fn onPanic(message: *u8) -> never {
+    print("panic: ")
+    local i: usize = 0
+    while message[i] != 0 {
+        put(message[i])
+        i += 1
+    }
+    print("\n")
+    while true { powerOff() }
+}
+
+register(alloc) fn allocate(size: usize, align: usize) -> *void {
+    local start = (used + align - 1) & ~(align - 1)
+    if start + size > 4096 { onPanic("out of memory\0".ptr) }
+    used = start + size
+    return &heap.bytes[start] as *void
+}
+
+register(free) fn release(p: *void) { freed += 1 }
+
+fn threadUp() {
+    local data = &__tls_data as *u8
+    local image = &__tls_image as *u8
+    for i in 0..&__tls_image_end as usize - image as usize { data[i] = image[i] }
+    local pointer = &__tls_pointer as *u8
+    __builtin_asm("msr tpidr_el0, {0}", in(reg) pointer)
+}
+
+class Task {
+    id: u32
+    fn init(self, id: u32) { self.id = id }
+    fn drop(self) { print("drop\n") }
+}
+
+interface Named { fn number(self) -> u32 }
+impl Named for Task { fn number(self) -> u32 { return self.id } }
+
+fn show(n: Named) { printNumber(n.number() as u64) }
+
+enum Kind { Idle, Busy(u32) }
+
+fn weight(k: Kind) -> u32 {
+    switch k {
+        case Kind.Idle { return 0 }
+        case Kind.Busy(n) { return n }
+    }
+}
+
+fn largest<T>(a: T, b: T) -> T { return a > b ? a : b }
+
+fn kernelMain() {
+    threadUp()
+    number += 2
+    print("thread local ")
+    printNumber(number as u64)
+    print("\n")
+
+    local task = new Task(7)
+    print("task ")
+    show(*task)
+    print("\n")
+    delete task
+
+    local base: u32 = 10
+    local add = |x: u32| x + base
+    defer print("end of kernelMain\n")
+    printNumber(largest(weight(Kind.Busy(3)), add(1)) as u64)
+    print("\n")
+
+    local table: [u32; 4] = [1, 2, 3, 4]
+    local index: usize = freed as usize + 8
+    printNumber(table[index] as u64)      // out of bounds: the panic role
+}
+```
+
+```bash
+xlc kernel.xl --target aarch64-unknown-none --link-arg -Wl,--image-base=0x40080000 -o kernel
+qemu-system-aarch64 -M virt -cpu cortex-a76 -kernel kernel -display none -serial stdio -monitor none
+```
+
+```output sample
+thread local 42
+task 7
+drop
+11
+panic: array index out of bounds
+```
+
+## What works without a standard library
+
+| Works | Does not exist |
+| --- | --- |
+| structs, classes, `drop`, enums, `switch` | `String`, `Vec`, `HashMap`, `format`, `println` |
+| generics, interfaces, closures, `defer` | `Option`, `Result` (they are in `std`; declare your own enum) |
+| `new` and `delete` with your `alloc` and `free` | files, sockets, threads of `std` |
+| `str` and slices, `staticAssert`, atomics | `syscall` |
+
+`defer` statements do not run when a panic ends the machine.
+
+## Related
+
+[Bare metal](/guides/bare-metal/), [Thread-local variables](/language/thread-local/), [Roles](/language/roles/), [Panics](/language/panics/)

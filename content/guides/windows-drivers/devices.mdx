@@ -1,0 +1,144 @@
+---
+title: Devices and requests
+description: Create a device and its link, answer DeviceIoControl, and write the user-mode program that talks to the driver.
+---
+
+| Name | Meaning |
+| --- | --- |
+| Device `\Device\demo` | the object the driver owns |
+| Link `\??\demo` | the name a program opens as `\\.\demo` |
+| IRP | one request; the driver completes each one exactly once |
+| Control code | says which request; `METHOD_BUFFERED` copies input and output through `irp.systemBuffer` |
+
+The dispatch routines of `driver.majorFunction` get CREATE, CLOSE and DEVICE_CONTROL. `createDevice`, `deleteDevice` and `completeRequest` are in the `kernel` package (test/e2e/driver/kernel of the compiler repository). `createDevice` makes the device and the link; after an error neither exists. `device.extension` points to zeroed bytes of the size you asked for.
+
+A control code is `deviceType << 16 | access << 14 | function << 2 | method`. Functions from `0x800` on are yours. Type `0x22` is `FILE_DEVICE_UNKNOWN`.
+
+## The codes, shared by both sides
+
+```xlang file title="codes.xl"
+/// FILE_DEVICE_UNKNOWN, FILE_ANY_ACCESS, functions 0x800 and 0x801, METHOD_BUFFERED.
+export const CODE_SUM: u32 = 0x22 << 16 | 0x800 << 2
+export const CODE_COUNT: u32 = 0x22 << 16 | 0x801 << 2
+```
+
+## The driver (`driver.xl`)
+
+It adds any number of `u32` values to a `u64`, and counts the requests.
+
+```xlang fragment
+from "kernel" import DriverObject, DeviceObject, UnicodeString, Irp, Status, STATUS_SUCCESS, STATUS_INVALID_PARAMETER,
+    STATUS_INVALID_DEVICE_REQUEST, STATUS_BUFFER_TOO_SMALL, MAJOR_CREATE, MAJOR_CLOSE, MAJOR_DEVICE_CONTROL,
+    createDevice, deleteDevice, completeRequest, succeeded, log
+from "codes" import CODE_SUM, CODE_COUNT
+
+const NAME: str = "\\Device\\demo"
+const LINK: str = "\\??\\demo"
+
+/// The device extension.
+struct State { requests: u64 }
+
+fn stateOf(device: *DeviceObject) -> *State { return device.extension as *State }
+
+export(c) fn openClose(device: *DeviceObject, irp: *Irp) -> Status {
+    return completeRequest(irp, STATUS_SUCCESS, 0)
+}
+
+/// Buffered I/O: the input and the output are the same kernel buffer.
+fn sum(irp: *Irp, input: u32, output: u32, written: *usize) -> Status {
+    if input == 0 || input % 4 != 0 { return STATUS_INVALID_PARAMETER }
+    if output < 8 { return STATUS_BUFFER_TOO_SMALL }
+    local numbers = irp.systemBuffer as *u32
+    local total: u64 = 0
+    for i in 0..(input / 4) as usize { total += numbers[i] as u64 }
+    *(irp.systemBuffer as *u64) = total
+    *written = 8
+    return STATUS_SUCCESS
+}
+
+export(c) fn control(device: *DeviceObject, irp: *Irp) -> Status {
+    local request = &irp.stack.deviceControl
+    local requests = __builtin_atomicAdd(&stateOf(device).requests, 1, MemoryOrder.relaxed) + 1
+    local written: usize = 0
+    local status = STATUS_INVALID_DEVICE_REQUEST
+    switch request.code {
+        case CODE_SUM { status = sum(irp, request.inputLength, request.outputLength, &written) }
+        case CODE_COUNT {
+            status = STATUS_BUFFER_TOO_SMALL
+            if request.outputLength >= 8 {
+                *(irp.systemBuffer as *u64) = requests
+                written = 8
+                status = STATUS_SUCCESS
+            }
+        }
+        default { }
+    }
+    return completeRequest(irp, status, written)
+}
+
+export(c) fn unload(driver: *DriverObject) {
+    deleteDevice(driver.deviceObject, LINK)
+}
+
+@entry fn driverEntry(driver: *DriverObject, registryPath: *UnicodeString) -> Status {
+    local device: *DeviceObject = nil
+    local status = createDevice(driver, NAME, LINK, sizeOf(State) as u32, &device)
+    if !succeeded(status) { return status }
+    driver.majorFunction[MAJOR_CREATE] = openClose
+    driver.majorFunction[MAJOR_CLOSE] = openClose
+    driver.majorFunction[MAJOR_DEVICE_CONTROL] = control
+    driver.unload = unload
+    log("demo: loaded")
+    return STATUS_SUCCESS
+}
+```
+
+## The program (`client.xl`)
+
+It exits with 0, or with the number of the step that failed.
+
+```xlang nostd target=x86_64-pc-windows-msvc title="client.xl"
+from "codes" import CODE_SUM, CODE_COUNT
+
+@library("kernel32") declare fn CreateFileA(name: *u8, access: u32, share: u32, security: *void, mode: u32, flags: u32, template: *void) -> *void
+@library("kernel32") declare fn DeviceIoControl(device: *void, code: u32, input: *void, inputSize: u32, output: *void, outputSize: u32,
+    returned: *u32, overlapped: *void) -> i32
+@library("kernel32") declare fn CloseHandle(handle: *void) -> i32
+
+const READ_WRITE: u32 = 0xc0000000
+const OPEN_EXISTING: u32 = 3
+
+@entry fn main() -> i32 {
+    local device = CreateFileA("\\\\.\\demo\0".ptr, READ_WRITE, 0, nil, OPEN_EXISTING, 0, nil)
+    if device as isize == -1 { return 1 }
+    local numbers: [u32; 4] = [1, 2, 3, 4]
+    local total: u64 = 0
+    local returned: u32 = 0
+    if DeviceIoControl(device, CODE_SUM, &numbers as *void, 16, &total as *void, 8, &returned, nil) == 0 { return 2 }
+    if returned != 8 || total != 10 { return 3 }
+    if DeviceIoControl(device, CODE_COUNT, nil, 0, &total as *void, 8, &returned, nil) == 0 { return 4 }
+    if total < 2 { return 5 }           // 2 on the first run
+    CloseHandle(device)
+    return 0
+}
+```
+
+## Build and run
+
+```bash
+xlc driver.xl -M kernel=xlc/test/e2e/driver/kernel xlc/test/e2e/driver/kernel/ntoskrnl.def \
+    --emit=driver --target x86_64-pc-windows-msvc -O2 -o demo.sys
+xlc client.xl --target x86_64-pc-windows-msvc -o client.exe
+```
+
+Sign `demo.sys` and load it as on [the first page](/guides/windows-drivers/) with `sc create demo type= kernel binPath= C:\drivers\demo.sys` and `sc start demo`, then run `client.exe`; `echo %ERRORLEVEL%` shows 0. Test signing or a Microsoft signature is needed, and tests belong in a virtual machine.
+
+## Rules
+
+- Check every length before you read or write the buffer.
+- Do not touch an IRP after `completeRequest`.
+- With `METHOD_NEITHER` the addresses are those of the caller: see [Memory](/guides/windows-drivers/memory/).
+
+## Related
+
+[Windows drivers](/guides/windows-drivers/), [Memory](/guides/windows-drivers/memory/), [Calling external code](/language/external-code/)

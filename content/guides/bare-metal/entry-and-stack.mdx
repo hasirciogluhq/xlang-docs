@@ -1,0 +1,100 @@
+---
+title: Entry and stack
+description: What a kernel has to do before its first ordinary function, and how to run the @init and @fini functions.
+---
+
+The `@entry` function of a target without an OS is the entry point of the image (`_start`). Nothing runs before it.
+
+| At entry | State |
+| --- | --- |
+| Stack | not set up |
+| `@init` functions | not run |
+| `.bss` (globals without a value) | what the loader left there |
+| `.data` (globals with a value) | in place when an ELF loader such as QEMU loaded the image |
+| Parameters | none; a parameter is [E0755](/compiler/errors/E0755/) |
+
+## The order of work
+
+1. `@entry @naked`: set the stack pointer in assembly.
+2. Clear `.bss` from `__bss_start` to `_end`.
+3. Call an ordinary function.
+4. Set up what the `@init` functions need, then call `_xl_initAll()`.
+5. Before the end, call `_xl_finiAll()` for the `@fini` functions.
+
+## A whole program (arm64)
+
+```xlang title="kernel.xl" nostd target=aarch64-unknown-none
+@align(16) struct Stack { bytes: [u8; 16384] }
+global stack: Stack
+global count: u32               // .bss
+global limit: u32 = 40          // .data
+
+declare global __bss_start: u8
+declare global _end: u8
+declare fn _xl_initAll()
+declare fn _xl_finiAll()
+
+@entry @naked fn start() {
+    __builtin_asm("adrp x0, {0}\nadd x0, x0, :lo12:{0}\nmov x1, #16384\nadd x0, x0, x1\nmov sp, x0", in(sym) stack)
+    // Clear .bss byte by byte; the stack is inside it and not yet used.
+    __builtin_asm("adrp x0, {0}\nadd x0, x0, :lo12:{0}\nadrp x1, {1}\nadd x1, x1, :lo12:{1}\n1:\ncmp x0, x1\nb.hs 2f\nstrb wzr, [x0]\nadd x0, x0, #1\nb 1b\n2:",
+                  in(sym) __bss_start, in(sym) _end)
+    __builtin_asm("mov x29, #0\nmov x30, #0\nbl {0}\n1:\nwfi\nb 1b", in(sym) kernelMain)
+}
+
+fn put(c: u8) {
+    __builtin_atomicStore(0x09000000 as usize as *u32, c as u32, MemoryOrder.relaxed)
+}
+
+fn print(s: str) {
+    for c in s { put(c) }
+}
+
+fn printNumber(n: u32) {
+    if n >= 10 { printNumber(n / 10) }
+    put(b'0' + (n % 10) as u8)
+}
+
+fn powerOff() {
+    while true { __builtin_asm("hvc #0", in("x0") 0x84000008 as u64) }
+}
+
+@init fn up() {
+    count += 2
+    print("init\n")
+}
+
+@fini fn down() { print("fini\n") }
+
+fn kernelMain() {
+    print("main\n")
+    _xl_initAll()
+    printNumber(limit + count)
+    print("\n")
+    _xl_finiAll()
+    powerOff()
+}
+```
+
+```bash
+xlc kernel.xl --target aarch64-unknown-none --link-arg -Wl,--image-base=0x40080000 -o kernel
+qemu-system-aarch64 -M virt -cpu cortex-a76 -kernel kernel -display none -serial stdio -monitor none
+```
+
+```output
+main
+init
+42
+fini
+```
+
+## Rules
+
+- A `@naked` function holds `__builtin_asm` only, with `in(sym)` operands only. It has no return type and returns by itself.
+- `_xl_initAll` and `_xl_finiAll` may be declared only for a target without an OS ([E0726](/compiler/errors/E0726/) elsewhere).
+- The entry may be used as a value, for a boot header or a vector table.
+- `-Wl,--image-base=ADDR` sets where the image goes. The default is `0x400000` on x86-64 and arm64, `0x10000` on arm.
+
+## Related
+
+[Bare metal](/guides/bare-metal/), [x86-64](/guides/bare-metal/x86-64/), [arm64](/guides/bare-metal/arm64/), [The entry function](/language/entry/)

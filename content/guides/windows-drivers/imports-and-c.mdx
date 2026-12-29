@@ -1,0 +1,101 @@
+---
+title: Imports and C
+description: Declare kernel functions and data, check the names with a .def list, and link C objects into a driver.
+---
+
+## Declare what the kernel exports
+
+The package declares only what it uses. Declare any other function with the file that has it, with the types of the [WDK documentation](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/).
+
+```xlang fragment
+@library("ntoskrnl.exe") declare fn MmIsAddressValid(address: *void) -> bool
+@library("ntoskrnl.exe") declare global NtBuildNumber: u32
+```
+
+| Form | Meaning |
+| --- | --- |
+| `@library("FILE") declare fn` | a function of that image |
+| `@library("FILE") declare global` | data of that image |
+| `fn(c)(...)` | the type of a callback |
+| `export(c) fn` | a function the kernel or C may call |
+
+## `.def` lists
+
+A `.def` file given as an input is an export list. A name that is not in the list is an error of the build, which says the name that was meant. Without a list the build succeeds and Windows refuses to load the driver, without naming the function.
+
+The package has `ntoskrnl.def`, `hal.def` and `fltmgr.def`, in `test/e2e/driver/kernel` of the compiler repository. Your own list for another image has this form:
+
+```text
+LIBRARY other.sys
+EXPORTS
+  FunctionByName
+  FunctionByOrdinal @5 NONAME
+```
+
+`NAME @N NONAME` imports by ordinal. `--sysroot DIR` uses the `km` libraries of the WDK instead of lists.
+
+## C objects
+
+Build C for the kernel with `/kernel`. cl and clang-cl turn `/GS` on by default, so import `kernel/cookie`, which gives the objects their security cookie. The cookie is made in an `@init` function, so **C code must not be called from an `@init` function**. An object with `__try` or C++ in a guarded function needs `BufferOverflowFastFailK.lib` of the WDK instead of the module. To make xlang objects for a C driver, use `--kernel`.
+
+`mixed.c`:
+
+```c
+void fillBytes(unsigned char *bytes, int n);
+
+int sumOfFill(int n) {
+    unsigned char buffer[64];
+    int sum = 0;
+    if (n > 64) return -1;
+    fillBytes(buffer, n);
+    for (int i = 0; i < n; i++) sum += buffer[i];
+    return sum;
+}
+
+#pragma code_seg("PAGE")
+int pagedTriple(int n) { return n * 3; }
+```
+
+## A whole driver (`driver.xl`)
+
+It reads kernel data, calls a kernel function and the C object, and the C object calls back into xlang.
+
+```xlang fragment
+from "kernel" import DriverObject, UnicodeString, Status, STATUS_SUCCESS, STATUS_UNSUCCESSFUL, log, logNumber
+import "kernel/cookie"
+
+@library("ntoskrnl.exe") declare fn MmIsAddressValid(address: *void) -> bool
+@library("ntoskrnl.exe") declare global NtBuildNumber: u32
+
+/// In mixed.c. W0301 says that the declaration has no `@library`: the object gives the function.
+@allow(W0301) declare fn sumOfFill(n: i32) -> i32
+@allow(W0301) declare fn pagedTriple(n: i32) -> i32
+
+/// Called by mixed.c.
+export(c) fn fillBytes(bytes: *u8, n: i32) { for i in 0..n as usize { bytes[i] = 2 } }
+
+export(c) fn unload(driver: *DriverObject) {
+    logNumber("demo: C gives ", pagedTriple(7) as i64)
+}
+
+@entry fn driverEntry(driver: *DriverObject, registryPath: *UnicodeString) -> Status {
+    if !MmIsAddressValid(registryPath as *void) { return STATUS_UNSUCCESSFUL }
+    logNumber("demo: build of Windows ", (NtBuildNumber & 0xffff) as i64)
+    driver.unload = unload
+    return sumOfFill(10) == 20 ? STATUS_SUCCESS : STATUS_UNSUCCESSFUL
+}
+```
+
+## Build
+
+```bash
+clang-cl --target=x86_64-pc-windows-msvc /c /kernel /GS /O2 /Fomixed.obj mixed.c
+xlc driver.xl mixed.obj -M kernel=xlc/test/e2e/driver/kernel xlc/test/e2e/driver/kernel/ntoskrnl.def \
+    --emit=driver --target x86_64-pc-windows-msvc -O2 -o demo.sys
+```
+
+Loading the driver needs test signing or a Microsoft signature; test in a virtual machine ([how to sign and load](/guides/windows-drivers/)).
+
+## Related
+
+[Windows drivers](/guides/windows-drivers/), [Calling external code](/language/external-code/), [Linker](/compiler/linker/), [Coming from C](/guides/c/)

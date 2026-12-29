@@ -1,0 +1,87 @@
+---
+title: Bare metal
+description: Write a kernel or boot code in xlang, with no operating system under it, and run it in QEMU.
+---
+
+A target with the OS word `none` has no operating system. The output of `xlc` is a static ELF image. There is no C library, no standard library of xlang, no shared library and no system call (`syscall` is [E0714](/compiler/errors/E0714/)).
+
+## Targets
+
+| Target | CPU | Guide |
+| --- | --- | --- |
+| `x86_64-unknown-none` | x86-64 | [x86-64](/guides/bare-metal/x86-64/) |
+| `aarch64-unknown-none` | arm64 | [arm64](/guides/bare-metal/arm64/) |
+| `thumbv7m-none-eabi` | Cortex-M3 | [Cortex-M](/guides/cortex-m/) |
+| `thumbv7em-none-eabi` | Cortex-M4, M7 without FPU | [Cortex-M](/guides/cortex-m/) |
+| `thumbv7em-none-eabihf` | Cortex-M4F, M7 with FPU | [Cortex-M](/guides/cortex-m/) |
+
+i686, 32-bit Cortex-A, Cortex-M0, M23 and M33 are not supported. Sources see `os == "none"` in `#if`.
+
+## The smallest kernel
+
+This is a whole arm64 kernel for the `virt` machine of QEMU. It sets a stack, writes to the serial port (a PL011 at `0x09000000`) and turns the machine off.
+
+```xlang title="kernel.xl" nostd target=aarch64-unknown-none
+@align(16) struct Stack { bytes: [u8; 16384] }
+global stack: Stack
+
+/// The entry of the image. No stack is set up yet, so this is assembly.
+@entry @naked fn start() {
+    __builtin_asm("adrp x0, {0}\nadd x0, x0, :lo12:{0}\nmov x1, #16384\nadd x0, x0, x1\nmov sp, x0", in(sym) stack)
+    __builtin_asm("bl {0}\n1:\nwfi\nb 1b", in(sym) kernelMain)
+}
+
+fn put(c: u8) {
+    __builtin_atomicStore(0x09000000 as usize as *u32, c as u32, MemoryOrder.relaxed)
+}
+
+fn print(s: str) {
+    for c in s { put(c) }
+}
+
+/// PSCI SYSTEM_OFF: QEMU ends with exit code 0.
+fn powerOff() {
+    while true { __builtin_asm("hvc #0", in("x0") 0x84000008 as u64) }
+}
+
+fn kernelMain() {
+    print("hello from xlang\n")
+    powerOff()
+}
+```
+
+Build and run:
+
+```bash
+xlc kernel.xl --target aarch64-unknown-none --link-arg -Wl,--image-base=0x40080000 -o kernel
+qemu-system-aarch64 -M virt -cpu cortex-a76 -kernel kernel -display none -serial stdio -monitor none
+```
+
+```output
+hello from xlang
+```
+
+| Part | Why |
+| --- | --- |
+| `--image-base=0x40080000` | RAM of `virt` starts at `0x40000000`, and QEMU puts the device tree there |
+| `-cpu cortex-a76` | the CPU the kernel runs on |
+| `-serial stdio` | shows the serial port in the terminal |
+| `@entry @naked` | the first code that runs, with no prolog; see [Entry and stack](/guides/bare-metal/entry-and-stack/) |
+
+## What to remember
+
+- Set the stack pointer before any call. Nothing does it for you.
+- `@init` functions do not run by themselves; call `_xl_initAll()`.
+- The MMU is off on arm64 at entry. Copying arrays or structs may fault until it is on ([arm64](/guides/bare-metal/arm64/)).
+- Without a loader there is no `println`, `String` or `Vec`. [Threads and hooks](/guides/bare-metal/threads-and-hooks/) lists what works.
+
+## Pages
+
+| Page | Contents |
+| --- | --- |
+| [Entry and stack](/guides/bare-metal/entry-and-stack/) | `@entry @naked`, `.bss`, `@init` and `@fini` |
+| [x86-64](/guides/bare-metal/x86-64/) | PVH boot, long mode, interrupt table, timer |
+| [arm64](/guides/bare-metal/arm64/) | MMU, exception vectors, GIC, timer |
+| [Memory and devices](/guides/bare-metal/memory-and-devices/) | device registers, sections, linker symbols |
+| [Assembly](/guides/bare-metal/assembly/) | `__builtin_asm` operands |
+| [Threads and hooks](/guides/bare-metal/threads-and-hooks/) | thread-locals, `panic`, `alloc`, `free` |

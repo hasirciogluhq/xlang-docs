@@ -1,0 +1,132 @@
+---
+title: Memory and devices
+description: Read and write device registers, fix the layout of hardware tables, name sections and use the symbols of the linker.
+---
+
+## Device registers
+
+Use `__builtin_atomicLoad` and `__builtin_atomicStore` with `MemoryOrder.relaxed`. Each one is one access of the width of the type. The compiler does not remove, repeat or merge it. A plain load or store has no such promise. xlang has no `volatile`.
+
+## Layout
+
+| Form | Effect |
+| --- | --- |
+| `@repr(c)` on a struct | fields keep their order, C layout |
+| `@packed` | no padding |
+| `@align(N)` on a type or a `global` | the address is a multiple of N |
+| `@section("name")` on a `global` or `fn` | puts it in that section of the object |
+
+The default layout of a struct reorders fields, so a struct that hardware reads needs `@repr(c)` or `@packed` ([layout](/language/layout/)).
+
+## Image
+
+| Fact | Value |
+| --- | --- |
+| Default image base | `0x400000` on x86-64 and arm64, `0x10000` on arm |
+| `--link-arg -Wl,--image-base=ADDR` | sets it |
+| `--link-arg -Wl,-Tdata=ADDR` | sets where the writable part runs; the start code copies it there |
+| Order of the first part | the named read-only sections, then code and read-only data |
+| Writable part | a new page; globals without a value are in `.bss` |
+| `.note...` section | also gets a PT_NOTE header |
+
+## Linker symbols
+
+Declare them with `declare global name: u8` and take their address.
+
+| Symbol | Address of |
+| --- | --- |
+| `_etext` | the end of code |
+| `__data_start`, `_edata` | the writable data |
+| `__data_load` | where the bytes of `__data_start` are loaded |
+| `__bss_start`, `_end` | the zeroed part |
+
+## A whole program (arm64, QEMU `virt`)
+
+It reads two ID registers of the UART, writes through a register struct, and shows that a named section comes first in the image.
+
+```xlang title="kernel.xl" nostd target=aarch64-unknown-none
+/// The first registers of the PL011 UART.
+@repr(c) struct Uart {
+    data: u32              // 0x00
+    status: u32            // 0x04
+    reserved: [u32; 4]     // 0x08
+    flags: u32             // 0x18
+}
+staticAssert(offsetOf(Uart, flags) == 0x18, "PL011")
+
+const UART: usize = 0x09000000
+
+@section(".header") const header: [u8; 4] = [b'X', b'L', 0, 1]
+
+@align(16) struct Stack { bytes: [u8; 16384] }
+global stack: Stack
+global initialized: u32 = 7
+global zero: u32
+
+declare global __data_start: u8
+declare global _edata: u8
+declare global __bss_start: u8
+declare global _end: u8
+
+@entry @naked fn start() {
+    __builtin_asm("adrp x0, {0}\nadd x0, x0, :lo12:{0}\nmov x1, #16384\nadd x0, x0, x1\nmov sp, x0", in(sym) stack)
+    __builtin_asm("bl {0}\n1:\nwfi\nb 1b", in(sym) kernelMain)
+}
+
+fn put(c: u8) {
+    local uart = UART as *Uart
+    while (__builtin_atomicLoad(&uart.flags, MemoryOrder.relaxed) & 0x20) != 0 { }
+    __builtin_atomicStore(&uart.data, c as u32, MemoryOrder.relaxed)
+}
+
+fn print(s: str) {
+    for c in s { put(c) }
+}
+
+fn printHex(n: u64) {
+    if n >= 16 { printHex(n >> 4) }
+    local d = (n & 15) as u8
+    put(d < 10 ? b'0' + d : b'a' + (d - 10))
+}
+
+fn line(name: str, value: u64) {
+    print(name)
+    print(" 0x")
+    printHex(value)
+    print("\n")
+}
+
+fn powerOff() {
+    while true { __builtin_asm("hvc #0", in("x0") 0x84000008 as u64) }
+}
+
+fn register8(at: usize) -> u32 { return __builtin_atomicLoad(at as *u32, MemoryOrder.relaxed) & 0xff }
+
+fn kernelMain() {
+    line("uart part", register8(UART + 0xfe0) as u64)
+    line("uart cell", register8(UART + 0xff0) as u64)
+    line("header", &header as usize as u64)
+    line("data", &initialized as usize as u64 - &__data_start as usize as u64)
+    line("data size", &_edata as usize as u64 - &__data_start as usize as u64)
+    line("bss holds zero", (&zero as usize >= &__bss_start as usize && &zero as usize < &_end as usize) as u64)
+    powerOff()
+}
+```
+
+```bash
+xlc kernel.xl --target aarch64-unknown-none --link-arg -Wl,--image-base=0x40080000 -o kernel
+qemu-system-aarch64 -M virt -cpu cortex-a76 -kernel kernel -display none -serial stdio -monitor none
+```
+
+```output sample
+uart part 0x11
+uart cell 0xd
+header 0x40080000
+data 0x0
+data size 0x4
+bss holds zero 0x1
+```
+
+## Related
+
+[arm64](/guides/bare-metal/arm64/), [Entry and stack](/guides/bare-metal/entry-and-stack/), [Atomics and assembly](/language/atomics-and-asm/), [Layout](/language/layout/)

@@ -1,0 +1,140 @@
+---
+title: Cortex-M
+description: Firmware for STM32 and other Cortex-M microcontrollers in xlang, from the vector table to a run in QEMU.
+---
+
+`xlc` builds firmware with no vendor library, no C and no operating system.
+
+## Chips and targets
+
+| Core | Example chip | Target |
+| --- | --- | --- |
+| Cortex-M3 | STM32F1, MPS2 AN385 | `thumbv7m-none-eabi` |
+| Cortex-M4, M7 without FPU | STM32F4 with the FPU left off | `thumbv7em-none-eabi` |
+| Cortex-M4F, M7 with FPU | STM32F405, F407 | `thumbv7em-none-eabihf` |
+
+Cortex-M0, M0+, M23 and M33 (`thumbv6m`, `thumbv8m`) are not supported: `xlc` does not know these targets.
+
+## How a chip starts
+
+The CPU reads two words from the start of the flash: the initial stack pointer, then the address of the reset handler. That table is a `const` in `@section(".vectors")`. The `@entry` function is the reset handler.
+
+The reset handler must copy `.data` from flash to RAM (from `__data_load` to `__data_start` .. `_edata`) and clear `.bss` (`__bss_start` .. `_end`).
+
+## A whole program (STM32F405)
+
+It sends text on USART1 (pin PA9, 115200 baud) and ends the emulator.
+
+```xlang title="firmware.xl" nostd target=thumbv7em-none-eabi
+@repr(c) struct Vectors {
+    stack: usize
+    handlers: [fn(); 15]
+}
+
+@section(".vectors") const vectors: Vectors = Vectors {
+    stack: 0x20020000,       // the end of 128 KiB of RAM
+    // reset, NMI, HardFault, MemManage, BusFault, UsageFault, 4 reserved,
+    // SVCall, DebugMonitor, reserved, PendSV, SysTick
+    handlers: [reset, fault, fault, fault, fault, fault, fault, fault, fault, fault, fault, fault, fault, fault, fault]
+}
+
+declare global __data_load: u8
+declare global __data_start: u8
+declare global _edata: u8
+declare global __bss_start: u8
+declare global _end: u8
+
+global greetings: u32 = 2       // .data
+global written: u32             // .bss
+
+@entry @naked fn reset() {
+    __builtin_asm("ldr r0, ={0}\nldr r1, ={1}\nldr r2, ={2}\n1:\ncmp r1, r2\nbcs 2f\nldrb r3, [r0]\nstrb r3, [r1]\nadd r0, r0, #1\nadd r1, r1, #1\nb 1b\n2:",
+                  in(sym) __data_load, in(sym) __data_start, in(sym) _edata)
+    __builtin_asm("ldr r1, ={0}\nldr r2, ={1}\nmov r3, #0\n1:\ncmp r1, r2\nbcs 2f\nstrb r3, [r1]\nadd r1, r1, #1\nb 1b\n2:\nbl {2}",
+                  in(sym) __bss_start, in(sym) _end, in(sym) main)
+}
+
+fn read(at: usize) -> u32 { return __builtin_atomicLoad(at as *u32, MemoryOrder.relaxed) }
+
+fn write(at: usize, v: u32) { __builtin_atomicStore(at as *u32, v, MemoryOrder.relaxed) }
+
+const RCC: usize = 0x40023800
+const GPIOA: usize = 0x40020000
+const USART1: usize = 0x40011000
+
+fn uartUp() {
+    write(RCC + 0x30, read(RCC + 0x30) | 1)                  // clock of GPIOA
+    write(RCC + 0x44, read(RCC + 0x44) | (1 << 4))           // clock of USART1
+    write(GPIOA, (read(GPIOA) & ~(3 << 18)) | (2 << 18))     // PA9: alternate function
+    write(GPIOA + 0x24, (read(GPIOA + 0x24) & ~(15 << 4)) | (7 << 4))  // function 7
+    write(USART1 + 8, 139)                                   // 115200 baud at 16 MHz
+    write(USART1 + 12, (1 << 13) | (1 << 3))                 // on, transmitter on
+}
+
+fn put(c: u8) {
+    while (read(USART1) & 0x80) == 0 { }
+    write(USART1 + 4, c as u32)
+}
+
+fn print(s: str) {
+    for c in s { put(c) }
+}
+
+/// Ends QEMU with `code` (semihosting SYS_EXIT_EXTENDED). On a chip without a debugger this faults.
+fn exit(code: u32) {
+    local block: [u32; 2] = [0x20026, code]
+    local at = &block as usize
+    while true { __builtin_asm("bkpt #0xab", in("r0") 0x20 as u32, in("r1") at) }
+}
+
+fn fault() {
+    print("fault\n")
+    exit(2)
+}
+
+fn main() {
+    uartUp()
+    for _ in 0..greetings {
+        print("hello from xlang\n")
+        written += 1
+    }
+    exit(written == 2 ? 0 : 1)
+}
+```
+
+## Build and run
+
+```bash
+xlc firmware.xl --target thumbv7em-none-eabi \
+    --link-arg -Wl,--image-base=0x08000000 --link-arg -Wl,-Tdata=0x20000000 -o firmware
+qemu-system-arm -M netduinoplus2 -semihosting -kernel firmware -display none -serial stdio -monitor none
+```
+
+```output
+hello from xlang
+hello from xlang
+```
+
+| Option | Why |
+| --- | --- |
+| `--image-base=0x08000000` | the flash of an STM32 starts there |
+| `-Tdata=0x20000000` | the RAM: writable data runs there, and is stored in flash |
+| `-M netduinoplus2` | QEMU's STM32F405 board |
+| `-semihosting` | lets `exit` end QEMU with a code |
+
+For a Cortex-M3 board in QEMU use `-M mps2-an385`, `--target thumbv7m-none-eabi` and `--image-base=0`; RAM is at `0x20000000` there too. Its UART is not USART1 but one at `0x40004000`: write 16 to `+0x10` and 1 to `+0x08` to start it, wait while bit 0 of `+0x04` is set, then write the byte to `+0x00`.
+
+## Pages
+
+| Page | Contents |
+| --- | --- |
+| [Interrupts](/guides/cortex-m/interrupts/) | SysTick, NVIC, `svc`, priorities |
+| [Tasks](/guides/cortex-m/tasks/) | switching two tasks with PendSV |
+| [Floats and limits](/guides/cortex-m/floats-and-limits/) | FPU, `f64`, atomics |
+| [Flash](/guides/cortex-m/flash/) | from the ELF file to the chip |
+
+Nothing here has run on a physical board; it was run in QEMU.
+
+## Related
+
+[Bare metal](/guides/bare-metal/), [Assembly](/guides/bare-metal/assembly/), [Targets](/compiler/targets/)

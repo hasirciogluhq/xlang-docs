@@ -1,0 +1,114 @@
+---
+title: Windows drivers
+description: Build a Windows kernel-mode driver in xlang, sign it, load it, unload it and debug it.
+---
+
+`xlc` builds kernel-mode drivers (`.sys`) for x86-64 and arm64, on macOS, Linux or Windows. It needs no WDK and no C compiler.
+
+**A bug in a driver stops the whole machine. Test in a virtual machine.** Windows loads your driver only with test signing switched on, or with a signature from Microsoft.
+
+## What you get
+
+| Part | Where it comes from |
+| --- | --- |
+| `--emit=driver` | the compiler: writes the `.sys` |
+| Structures, devices, locks, timers, threads, memory | the `kernel` package, library code in the compiler repository at `test/e2e/driver/kernel` |
+| Names of kernel functions | the `.def` lists of the package (ntoskrnl.exe, hal.dll, fltmgr.sys) |
+
+The package needs Windows 10 2004 or later. It has no network part and no support for minifilters or KMDF. i686 drivers, control flow guard and `/GS` for xlang code are not supported.
+
+## Get the package
+
+```bash
+git clone https://github.com/hasirciogluhq/xlc
+```
+
+`-M kernel=xlc/test/e2e/driver/kernel` makes `from "kernel"` find it.
+
+## A whole driver
+
+```xlang fragment
+from "kernel" import DriverObject, UnicodeString, Status, STATUS_SUCCESS, log
+
+export(c) fn unload(driver: *DriverObject) {
+    log("goodbye")
+}
+
+@entry fn driverEntry(driver: *DriverObject, registryPath: *UnicodeString) -> Status {
+    driver.unload = unload
+    log("loaded")
+    return STATUS_SUCCESS
+}
+```
+
+| Rule | Detail |
+| --- | --- |
+| Entry | takes the driver object and the registry path, returns an `i32` status; it may take nothing. Another form is [E0752](/compiler/errors/E0752/) |
+| Order | `@init` functions, then the entry. A negative status runs the `@fini` functions and Windows unloads the image |
+| Unload | a driver that sets no `unload` cannot be unloaded. Yours runs first, then `@fini` |
+| Before `unload` returns | every timer, deferred routine, thread, device and link you made must be gone |
+
+## Build
+
+```bash
+xlc hello.xl -M kernel=xlc/test/e2e/driver/kernel xlc/test/e2e/driver/kernel/ntoskrnl.def \
+    --emit=driver --target x86_64-pc-windows-msvc -O2 -g -o hello.sys
+```
+
+For arm64 use `--target aarch64-pc-windows-msvc`. `-g` writes `hello.pdb` beside the driver. `--integrity-check` asks Windows to check the signature at the load.
+
+## Sign
+
+Signing changes the file, so it is the last step. We ran these two commands on macOS; we did not load the signed driver on Windows, and did not try `signtool`, `bcdedit` or `sc`.
+
+```bash
+# a test certificate, once
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 -keyout test.key -out test.crt \
+    -subj "/CN=Driver test" -addext "extendedKeyUsage=codeSigning"
+osslsigncode sign -h sha256 -certs test.crt -key test.key -in hello.sys -out hello-signed.sys
+```
+
+On Windows `signtool sign /fd sha256` does the same. On the test machine, as administrator, switch test signing on and restart. Secure Boot must be off.
+
+```bat
+bcdedit /set testsigning on
+shutdown /r /t 0
+```
+
+Other machines need a signature from Microsoft (attestation or WHQL).
+
+## Load and unload
+
+As administrator on the test machine:
+
+```bat
+sc create hello type= kernel start= demand binPath= C:\drivers\hello.sys
+sc start hello
+sc stop hello
+sc delete hello
+```
+
+Rename `hello-signed.sys` to `hello.sys`, or give that name in `binPath=`. The space after `type=`, `start=` and `binPath=` is required.
+
+## Debug
+
+| Tool | Use |
+| --- | --- |
+| `log` of the package | prints with `DbgPrintEx`: shown by WinDbg or a debug print monitor |
+| WinDbg | `.sympath+ DIR`, `.reload /f hello.sys`, then names and source lines from the PDB |
+| After a bug check | `!analyze -v` shows the stack; for a panic, `da` on the first parameter shows the message |
+| `poolmon` | pool of the package under the tag `Xlng` |
+
+## Pages
+
+| Page | Contents |
+| --- | --- |
+| [Devices](/guides/windows-drivers/devices/) | device, link, requests, the program that talks to it |
+| [Memory](/guides/windows-drivers/memory/) | pool, the memory of the caller, IRQL, `PAGE` and `INIT` |
+| [Threads and timers](/guides/windows-drivers/threads-and-timers/) | system thread, timer, DPC, spin lock |
+| [Failure](/guides/windows-drivers/failure/) | panic, bug check, refusing to start |
+| [Imports and C](/guides/windows-drivers/imports-and-c/) | kernel functions, `.def` lists, C objects |
+
+## Related
+
+[Outputs](/compiler/outputs/), [Targets](/compiler/targets/), [Loading a DLL from a driver](/packages/dynamic-loading/kernel/)

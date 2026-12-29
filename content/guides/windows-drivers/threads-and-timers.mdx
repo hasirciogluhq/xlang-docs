@@ -1,0 +1,82 @@
+---
+title: Threads and timers
+description: A system thread, a timer with a deferred routine and a spin lock, and how to stop them before unload.
+---
+
+These types are in the `kernel` package (test/e2e/driver/kernel of the compiler repository).
+
+| Type | Calls | Level |
+| --- | --- | --- |
+| `Thread` | `run(start, context)` returns a status; `join()` | PASSIVE |
+| `exitThread()` | the last call of a thread function | PASSIVE |
+| `Event` | `prepare(autoReset)`, `signal()`, `wait()`, `waitFor(ms)` returns false on timeout | wait below DISPATCH |
+| `Timer` | `start(ms, routine, context)` repeats; `stop()` cancels and waits for a running routine | stop at PASSIVE |
+| `SpinLock` | `acquire()` returns the old IRQL; `release(irql)` | up to DISPATCH |
+| `sleep(ms)` | wait | PASSIVE |
+
+The routine of a timer is a deferred routine (DPC). It runs at DISPATCH_LEVEL: it and everything it touches must not be pageable (no `@section("PAGE")`), and it must not wait.
+
+These objects are known to the kernel by their address: put them in a global, the device extension or pool, never in a local that is copied. **Stop the timer and join the thread before `unload` returns**, or the kernel runs code that is gone.
+
+## A whole driver
+
+A thread and a timer count under one lock.
+
+```xlang fragment
+from "kernel" import DriverObject, UnicodeString, Status, STATUS_SUCCESS, SpinLock, Event, Timer, Thread, exitThread,
+    succeeded, logNumber
+
+global lock: SpinLock = SpinLock { word: 0 }
+global byThread: u64 = 0
+global byTimer: u64 = 0
+global stop: Event = Event { object: [0; 3] }
+global timer: Timer = Timer { timer: [0; 8], dpc: [0; 8] }
+global worker: Thread = Thread { object: nil }
+
+fn add(one: *u64) {
+    local irql = lock.acquire()
+    *one += 1
+    lock.release(irql)
+}
+
+/// Counts until the event is set; the wait between the rounds lets others run.
+export(c) fn work(context: *void) {
+    while !stop.waitFor(1) { add(&byThread) }
+    exitThread()
+}
+
+/// The deferred routine, at DISPATCH_LEVEL.
+export(c) fn tick(dpc: *void, context: *void, first: *void, second: *void) {
+    add(&byTimer)
+}
+
+export(c) fn unload(driver: *DriverObject) {
+    stop.signal()
+    worker.join()
+    timer.stop()
+    logNumber("thread ", byThread as i64)
+    logNumber("timer ", byTimer as i64)
+}
+
+@entry fn driverEntry(driver: *DriverObject, registryPath: *UnicodeString) -> Status {
+    stop.prepare(false)
+    local status = worker.run(work, nil)
+    if !succeeded(status) { return status }
+    timer.start(1, tick, nil)
+    driver.unload = unload
+    return STATUS_SUCCESS
+}
+```
+
+## Build
+
+```bash
+xlc driver.xl -M kernel=xlc/test/e2e/driver/kernel xlc/test/e2e/driver/kernel/ntoskrnl.def \
+    --emit=driver --target x86_64-pc-windows-msvc -O2 -o work.sys
+```
+
+Sign it, then `sc create work type= kernel binPath= C:\drivers\work.sys`, `sc start work`, `sc stop work`. The log then shows two counts above 0. Loading needs test signing or a Microsoft signature; use a virtual machine.
+
+## Related
+
+[Windows drivers](/guides/windows-drivers/), [Memory](/guides/windows-drivers/memory/), [Atomics and assembly](/language/atomics-and-asm/)

@@ -1,0 +1,167 @@
+---
+title: Floats and limits
+description: Turning on the FPU, what f64 and 64-bit atomics cost, and the errors a Cortex-M build gives.
+---
+
+## What the CPU can do
+
+| Operation | `thumbv7m` | `thumbv7em-none-eabi` | `thumbv7em-none-eabihf` |
+| --- | --- | --- | --- |
+| `f32` | error | error | yes, after the FPU is on |
+| `f64` | error | error | error |
+| conversion float and 64-bit integer | error | error | error |
+| 64-bit atomic | error | error | error |
+| 64-bit integer arithmetic | yes | yes | yes |
+| `syscall` | error | error | error |
+
+Every error is [E0714](/compiler/errors/E0714/), at build time.
+
+The FPU is off at reset. Set bits 20 to 23 of CPACR (`0xe000ed88`), then `dsb` and `isb`, before the first float instruction.
+
+**Turn it on in the assembly of the reset handler, not in a function that uses floats.** Such a function may save float registers (`vpush`) before its first line runs, and the chip then faults. With `-O1` and higher this happens when the float work is inlined into the function.
+
+## A whole program (STM32F405 with FPU)
+
+It averages with `f32` and keeps a 64-bit counter with interrupts off, because there is no 64-bit atomic.
+
+```xlang title="firmware.xl" nostd target=thumbv7em-none-eabihf
+@repr(c) struct Vectors {
+    stack: usize
+    handlers: [fn(); 15]
+}
+
+@section(".vectors") const vectors: Vectors = Vectors {
+    stack: 0x20020000,
+    handlers: [reset, fault, fault, fault, fault, fault, fault, fault, fault, fault, fault, fault, fault, fault, fault]
+}
+
+declare global __data_load: u8
+declare global __data_start: u8
+declare global _edata: u8
+declare global __bss_start: u8
+declare global _end: u8
+
+@entry @naked fn reset() {
+    // CPACR: FPU on, before any function that may touch a float register.
+    __builtin_asm("movw r0, #0xed88\nmovt r0, #0xe000\nldr r1, [r0]\norr r1, r1, #0x00f00000\nstr r1, [r0]\ndsb\nisb")
+    __builtin_asm("ldr r0, ={0}\nldr r1, ={1}\nldr r2, ={2}\n1:\ncmp r1, r2\nbcs 2f\nldrb r3, [r0]\nstrb r3, [r1]\nadd r0, r0, #1\nadd r1, r1, #1\nb 1b\n2:",
+                  in(sym) __data_load, in(sym) __data_start, in(sym) _edata)
+    __builtin_asm("ldr r1, ={0}\nldr r2, ={1}\nmov r3, #0\n1:\ncmp r1, r2\nbcs 2f\nstrb r3, [r1]\nadd r1, r1, #1\nb 1b\n2:\nbl {2}",
+                  in(sym) __bss_start, in(sym) _end, in(sym) main)
+}
+
+fn read(at: usize) -> u32 { return __builtin_atomicLoad(at as *u32, MemoryOrder.relaxed) }
+
+fn write(at: usize, v: u32) { __builtin_atomicStore(at as *u32, v, MemoryOrder.relaxed) }
+
+const USART1: usize = 0x40011000
+
+fn uartUp() {
+    write(0x40023830, read(0x40023830) | 1)
+    write(0x40023844, read(0x40023844) | (1 << 4))
+    write(0x40020000, (read(0x40020000) & ~(3 << 18)) | (2 << 18))
+    write(0x40020024, (read(0x40020024) & ~(15 << 4)) | (7 << 4))
+    write(USART1 + 8, 139)
+    write(USART1 + 12, (1 << 13) | (1 << 3))
+}
+
+fn put(c: u8) {
+    while (read(USART1) & 0x80) == 0 { }
+    write(USART1 + 4, c as u32)
+}
+
+fn print(s: str) {
+    for c in s { put(c) }
+}
+
+fn printNumber(n: u32) {
+    if n >= 10 { printNumber(n / 10) }
+    put(b'0' + (n % 10) as u8)
+}
+
+fn exit(code: u32) {
+    local block: [u32; 2] = [0x20026, code]
+    local at = &block as usize
+    while true { __builtin_asm("bkpt #0xab", in("r0") 0x20 as u32, in("r1") at) }
+}
+
+fn fault() {
+    print("fault\n")
+    exit(2)
+}
+
+global total: u64 = 0
+
+fn addTotal(n: u64) {
+    __builtin_asm("cpsid i")
+    total += n
+    __builtin_asm("cpsie i")
+}
+
+fn average(values: []f32) -> f32 {
+    local sum: f32 = 0.0
+    for v in values { sum += *v }       // `v` is a *f32 into the slice
+    return sum / values.len as u32 as f32
+}
+
+fn main() {
+    uartUp()
+
+    local values: [f32; 4] = [1.5, 2.5, 3.5, 4.5]
+    print("average times 100: ")
+    printNumber((average(values[..]) * 100.0) as u32)
+    print("\n")
+
+    addTotal(0x100000000)
+    addTotal(5)
+    print("high word ")
+    printNumber((total >> 32) as u32)
+    print(", low word ")
+    printNumber(total as u32)
+    print("\n")
+    exit(0)
+}
+```
+
+```bash
+xlc firmware.xl --target thumbv7em-none-eabihf \
+    --link-arg -Wl,--image-base=0x08000000 --link-arg -Wl,-Tdata=0x20000000 -o firmware
+qemu-system-arm -M netduinoplus2 -semihosting -kernel firmware -display none -serial stdio -monitor none
+```
+
+```output
+average times 100: 300
+high word 1, low word 5
+```
+
+## What is refused
+
+An `f64` operation:
+
+```xlang fails=E0714 target=thumbv7em-none-eabihf
+global x: f64 = 1.0
+
+@entry fn reset() { x = x * 2.0 }
+```
+
+A 64-bit atomic:
+
+```xlang fails=E0714 target=thumbv7em-none-eabi
+global count: u64
+
+@entry fn reset() { __builtin_atomicAdd(&count, 1, MemoryOrder.relaxed) }
+```
+
+A float without an FPU:
+
+```xlang fails=E0714 target=thumbv7m-none-eabi
+global x: f32 = 1.0
+
+@entry fn reset() { x = x * 2.0 }
+```
+
+Atomics of 8, 16 and 32 bits work on every target here. Thread-locals are [E0801](/compiler/errors/E0801/) on 32-bit arm.
+
+## Related
+
+[Cortex-M](/guides/cortex-m/), [Tasks](/guides/cortex-m/tasks/), [E0714](/compiler/errors/E0714/), [Numbers](/language/numbers/)

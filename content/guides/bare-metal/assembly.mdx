@@ -1,0 +1,122 @@
+---
+title: Assembly
+description: The operands of __builtin_asm, naked functions, symbol addresses and 32-bit code on x86.
+---
+
+`__builtin_asm("template", operands...)` puts instructions into a function. The assembler is part of `xlc`. An unknown instruction is an error of the build ([E0714](/compiler/errors/E0714/)).
+
+## Operands
+
+| Operand | Meaning |
+| --- | --- |
+| `in(reg) value` | a value in a register the compiler picks; `{0}`, `{1}` name the operands in order |
+| `out(reg) place` | the register is stored in `place` afterwards |
+| `inout(reg) place` | both |
+| `in("x0") value` | in this register (x86: `"rax"`, `"rdx"`) |
+| `in(sym) name` | the address of a function or global; in `@naked` functions |
+| `clobber("x9")` | a register the template changes |
+| `options(nomem)`, `options(noreturn)` | it touches no memory; it does not return |
+
+Lines are separated by `\n`. Labels are numbers: `1:` with `b 1b` back and `b 1f` forward. x86 uses the Intel form, target first.
+
+## `in(sym)` in each assembler
+
+| CPU | Uses |
+| --- | --- |
+| x86-64 | `call {0}`, `lea rax, [rip + {0}]`, `mov eax, {0}` |
+| arm64 | `b {0}`, `bl {0}`, `adrp x0, {0}` with `add x0, x0, :lo12:{0}` |
+| arm (Cortex-M) | `b {0}`, `bl {0}`, `ldr r0, ={0}` |
+
+## A naked function
+
+`@naked fn name() { ... }` is only the templates, with no prolog and no return. It holds `__builtin_asm` with `in(sym)` operands only, has no return type, and returns by its own instruction. Running past the end traps.
+
+## A whole program (arm64)
+
+```xlang title="kernel.xl" nostd target=aarch64-unknown-none
+@align(16) struct Stack { bytes: [u8; 16384] }
+global stack: Stack
+
+@entry @naked fn start() {
+    __builtin_asm("adrp x0, {0}\nadd x0, x0, :lo12:{0}\nmov x1, #16384\nadd x0, x0, x1\nmov sp, x0", in(sym) stack)
+    __builtin_asm("bl {0}\n1:\nwfi\nb 1b", in(sym) kernelMain)
+}
+
+fn put(c: u8) {
+    __builtin_atomicStore(0x09000000 as usize as *u32, c as u32, MemoryOrder.relaxed)
+}
+
+fn print(s: str) {
+    for c in s { put(c) }
+}
+
+fn printNumber(n: u64) {
+    if n >= 10 { printNumber(n / 10) }
+    put(b'0' + (n % 10) as u8)
+}
+
+fn powerOff() {
+    while true { __builtin_asm("hvc #0", in("x0") 0x84000008 as u64) }
+}
+
+fn add(a: u64, b: u64) -> u64 {
+    local sum: u64 = 0
+    __builtin_asm("add {0}, {1}, {2}", out(reg) sum, in(reg) a, in(reg) b)
+    return sum
+}
+
+/// The exception level: 1 in a kernel that QEMU starts.
+fn level() -> u64 {
+    local el: u64 = 0
+    __builtin_asm("mrs {0}, currentel", out(reg) el)
+    return el >> 2
+}
+
+fn kernelMain() {
+    print("sum ")
+    printNumber(add(40, 2))
+    print("\nlevel ")
+    printNumber(level())
+    print("\n")
+    local n: u64 = 5
+    __builtin_asm("add {0}, {0}, {0}", inout(reg) n)
+    print("twice ")
+    printNumber(n)
+    print("\n")
+    powerOff()
+}
+```
+
+```bash
+xlc kernel.xl --target aarch64-unknown-none --link-arg -Wl,--image-base=0x40080000 -o kernel
+qemu-system-aarch64 -M virt -cpu cortex-a76 -kernel kernel -display none -serial stdio -monitor none
+```
+
+```output
+sum 42
+level 1
+twice 10
+```
+
+## 32-bit code on x86-64
+
+A boot loader that starts in 32-bit mode writes `.code32` at the start of **each** template, because every `__builtin_asm` starts in the mode of the target. `.code64` switches back.
+
+```xlang fragment
+@entry @naked fn start() {
+    __builtin_asm(".code32\ncli\nmov esp, {0}\nadd esp, 16384", in(sym) stack)
+    __builtin_asm(".code32\nmov eax, cr0\nor eax, 0x80000002\nmov cr0, eax")
+}
+```
+
+The whole switch to long mode is in [x86-64](/guides/bare-metal/x86-64/).
+
+## Other forms
+
+- `.byte 0x0f, 0xc7, 0xf8` puts bytes as they are, for an instruction the assembler does not know.
+- `.balign N` pads with `nop` in arm64 `@naked` functions.
+- arm64 knows `mrs` and `msr`, `eret`, `hvc`, `smc`, barriers and cache operations; x86 knows descriptor tables, control registers, ports and `iretq`.
+
+## Related
+
+[Atomics and assembly](/language/atomics-and-asm/), [Bare metal](/guides/bare-metal/), [Cortex-M](/guides/cortex-m/)

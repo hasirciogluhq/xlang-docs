@@ -1,3 +1,0 @@
-/guides/bare-metal/
-/guides/cortex-m/
-/guides/windows-drivers/
