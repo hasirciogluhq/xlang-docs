@@ -1,0 +1,19 @@
+---
+title: xl clean
+description: Delete what builds kept.
+---
+
+```sh
+xl clean             # .xlang/build of this project
+xl clean --global    # ~/.xlang/cache/xlc, shared by all projects
+```
+
+The next build compiles everything again. Nothing else is lost.
+
+It is seldom needed: what no build used for 30 days goes by itself. To compile everything once without deleting, use `xl build --no-cache`.
+
+| To delete | Command |
+| --- | --- |
+| downloaded packages | `xl pkg clean` |
+| old compilers, old standard libraries | `xl lc clean`, `xl std clean` |
+| Microsoft's libraries | `xl sysroot remove` |

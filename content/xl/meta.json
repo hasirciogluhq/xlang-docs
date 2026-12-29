@@ -1,0 +1,9 @@
+{
+  "groups": [
+    { "title": "The xl tool", "pages": ["index", "new"] },
+    { "title": "Build and run", "pages": ["run", "build", "check", "test", "watch", "task", "fmt"] },
+    { "title": "Packages", "pages": ["packages", "manifest", "search", "install"] },
+    { "title": "Toolchain", "pages": ["toolchain", "sysroot", "self-update", "env", "clean"] },
+    { "title": "Help", "pages": ["docs", "mcp", "completion", "errors"] }
+  ]
+}

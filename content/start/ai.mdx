@@ -1,0 +1,66 @@
+---
+title: AI agents
+description: How to make an AI write correct xlang - what to give it, how it looks things up and how it checks itself.
+---
+
+AI models have seen little xlang and mix it up with Rust, Go or C++. They write it well when they read one page first and check what they wrote.
+
+## 1. Give it the language
+
+Tell your agent, for example in `AGENTS.md` or `CLAUDE.md` of the project:
+
+```md
+This project is written in xlang (.xl). It is not Rust, Go or C++.
+- Before writing code, read https://hasirciogluhq.github.io/xlang-docs/xlang.md
+- For a function of the standard library, read https://hasirciogluhq.github.io/xlang-docs/std/reference/MODULE.md; do not guess names.
+- After each change run `xl check`. Before you are done run `xl test`.
+- For an error code read https://hasirciogluhq.github.io/xlang-docs/compiler/errors/CODE.md
+```
+
+## 2. Let it look things up
+
+With a [server on your machine](/xl/mcp/):
+
+```sh
+claude mcp add xlang -- xl mcp
+```
+
+Without one, every page of this site is plain text at a fixed address. No JavaScript is needed.
+
+| Address | Content |
+| --- | --- |
+| [/xlang.md](/xlang.md) | the language on one page |
+| [/llms.txt](/llms.txt) | all pages with a sentence about each |
+| [/llms-full.txt](/llms-full.txt) | all pages in one file |
+| [/search-index.json](/search-index.json) | the search index |
+| `/language/classes.md` | any page: its address with `.md` in place of the last `/` |
+
+Packages: [API and MCP of the registry](/registry/api/).
+
+## 3. Let it check itself
+
+| Command | Answers |
+| --- | --- |
+| `xl check` | does it compile? The message names the place and often the fix |
+| `xl test` | does it do what it should? |
+| `xl build FILE --verify` | can any input break it? |
+| `xl fmt --check` | is it formatted? |
+
+## What models get wrong
+
+| They write | xlang |
+| --- | --- |
+| `let x = 1`, `var x = 1`, `x := 1` | `local x = 1` |
+| `import { a } from "m"` | `from "m" import a` |
+| `match`, `=>` | `switch x { case A { } }` |
+| `if let Some(x) = o` | `switch o { case Option.Some(x) { } case Option.None { } }` |
+| `v[i]` on a `Vec` | `*v.get(i)`, `v.set(i, x)` |
+| `null`, `None` for a pointer | `nil` |
+| `&mut x`, `&str`, lifetimes | `&x`, `str`, none |
+| `fn main()` | `@entry fn main() -> i32` |
+| `println!("..")` | `println("..")`, but `assert!(..)` |
+| `;` at the end | nothing |
+| `async`, `await` | [threads](/std/reference/thread/) or the package xl-fiber |
+| `/* */` | `//` |
+
+The whole list: [What xlang does not have](/language/not-in-xlang/).

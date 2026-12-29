@@ -1,0 +1,23 @@
+---
+title: xl task
+description: Give the commands of a project short names in xlang.toml.
+---
+
+```toml title="xlang.toml"
+[scripts]
+serve = "xl run src/main.xl --port 8080"
+release = 'xl test && xl build -O3 -o "dist/app"'
+```
+
+```sh
+xl task                     # lists them
+xl task serve               # runs one
+xl task serve --verbose     # adds --verbose to its command line
+```
+
+## Rules
+
+- A task is one line for the shell: `/bin/sh` on Linux and macOS, `cmd.exe` on Windows.
+- It runs in the folder of `xlang.toml`, wherever you are.
+- Its exit code is the one of `xl task`.
+- A name that is not there is `E0740`, with the closest name.

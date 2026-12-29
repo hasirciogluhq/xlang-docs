@@ -1,0 +1,23 @@
+---
+title: xl self-update
+description: Replace xl with its newest release.
+---
+
+```sh
+xl self-update               # the newest release
+xl self-update --check       # only says whether there is one
+xl self-update v1.0.0-rc.17  # a certain one
+xl self-update --force       # again, or an older one
+```
+
+This updates `xl` alone. The [compiler and the standard library](/xl/toolchain/) have their own commands:
+
+```sh
+xl self-update && xl lc update && xl std update
+```
+
+## Rules
+
+- The download is compared with the SHA-256 list of the release.
+- An `xl` that is a pre-release (`-rc`) moves to newer pre-releases.
+- An `xl` from Homebrew is updated with `brew upgrade`.

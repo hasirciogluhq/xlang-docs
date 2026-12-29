@@ -1,0 +1,31 @@
+---
+title: xl fmt
+description: Format code in place, or check the format in CI.
+---
+
+```sh
+xl fmt                   # every .xl file below the current folder
+xl fmt src/ tool.xl      # a folder and a file
+xl fmt --check           # writes nothing; exit code 1 if a file would change
+xl fmt --diff            # prints the changes, writes nothing
+xl fmt --stdin           # standard input to standard output, for editors
+```
+
+## What it changes
+
+| Changes | Leaves alone |
+| --- | --- |
+| the indent of each line | where a line ends |
+| several spaces become one | spaces around operators |
+| several empty lines become one | the text of comments |
+
+It never adds, removes or moves a word of the code, so it also works on code with errors.
+
+## Settings
+
+```toml title="xlang.toml"
+[fmt]
+indent = 2
+```
+
+The default is 4. `--indent 2` does it for one call.

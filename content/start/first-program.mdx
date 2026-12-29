@@ -1,0 +1,181 @@
+---
+title: First program
+description: Write a program, run it, and change it step by step until it reads its arguments, handles errors and has a test.
+---
+
+You need [`xl`](/start/install/) and a text editor.
+
+## 1. Run something
+
+Write this into `sum.xl`:
+
+```xlang title="sum.xl"
+from "std" import println
+
+@entry fn main() -> i32 {
+    println("hello")
+    return 0
+}
+```
+
+```output
+hello
+```
+
+```sh
+xl run sum.xl
+```
+
+- `from "std" import println` makes `println` known. `std` is the standard library.
+- `@entry` marks the function the program starts with.
+- It returns a number to the system: 0 means that all went well.
+- A line ends a statement. There are no semicolons.
+
+## 2. Add a function
+
+```xlang title="sum.xl"
+from "std" import println
+
+fn sum(numbers: []i32) -> i32 {
+    local total: i32 = 0
+    for n in numbers {
+        total += *n
+    }
+    return total
+}
+
+@entry fn main() -> i32 {
+    local numbers: [i32; 3] = [4, 5, 6]
+    println("sum = {}", sum(numbers[..]))
+    return 0
+}
+```
+
+```output
+sum = 15
+```
+
+- `[]i32` is a slice: a view of numbers that lie somewhere else. `numbers[..]` makes one of the whole array.
+- `local` makes a variable.
+- `for n in numbers` gives the address of each element; `*n` is its value.
+- `{}` in a text is replaced by the next argument.
+
+## 3. Read the arguments
+
+```xlang title="sum.xl"
+from "std" import String, Vec, println
+from "std/os/args" import fromArgv
+from "std/str/num" import toI64
+
+@entry fn main(argc: i32, argv: **u8) -> i32 {
+    local args = fromArgv(argc, argv)
+    local total: i64 = 0
+    for arg, i in args {
+        if i == 0 { continue }
+        local value: i64 = 0
+        if !toI64(arg, &value) {
+            println("not a number: {}", arg)
+            return 1
+        }
+        total += value
+    }
+    println("sum = {}", total)
+    return 0
+}
+```
+
+```output
+sum = 0
+```
+
+```sh
+xl run sum.xl 4 5 6      # sum = 15
+xl run sum.xl 4 x        # not a number: x
+```
+
+- `args` is a `Vec<String>`, a list that can grow. Its first element is the path of the program.
+- `for arg, i in args` also counts.
+- `toI64` returns `false` when the text is no number, and writes the number to the address it got.
+
+## 4. Return errors
+
+A function that can fail returns a `Result`. The `?` behind a call takes the value out, or returns the error at once.
+
+```xlang title="sum.xl"
+from "std" import String, Vec, Result, println, format
+from "std/str/num" import toI64
+
+fn numberOf(text: *String) -> Result<i64, String> {
+    local value: i64 = 0
+    if !toI64(text, &value) { return Result.Err(format("not a number: {}", text)) }
+    return Result.Ok(value)
+}
+
+fn sumOf(texts: *Vec<String>) -> Result<i64, String> {
+    local total: i64 = 0
+    for text in texts { total += numberOf(text)? }
+    return Result.Ok(total)
+}
+
+@entry fn main() -> i32 {
+    local texts = Vec<String>()
+    texts.push(String("4"))
+    texts.push(String("x"))
+    switch sumOf(&texts) {
+        case Result.Ok(total) { println("sum = {}", total) }
+        case Result.Err(why) { println("error: {}", why) }
+    }
+    return 0
+}
+```
+
+```output
+error: not a number: x
+```
+
+- `*Vec<String>` is an address: `sumOf` looks at the list and does not take it over.
+- `switch` must name every case. The compiler reports one that is missing.
+
+## 5. Test it
+
+```xlang test title="sum.xl"
+from "std" import assert
+
+fn sum(numbers: []i32) -> i32 {
+    local total: i32 = 0
+    for n in numbers { total += *n }
+    return total
+}
+
+@test fn addsAll() {
+    local numbers: [i32; 3] = [4, 5, 6]
+    assert!(sum(numbers[..]) == 15)
+}
+
+@test fn nothingIsZero() {
+    local none: []i32
+    assert!(sum(none) == 0)
+}
+```
+
+```sh
+xl build sum.xl --test -o sum-tests
+./sum-tests
+```
+
+In a [project](/start/first-project/), `xl test` does this for all files.
+
+## 6. Give it away
+
+```sh
+xl build sum.xl -O3 -o sum
+xl build sum.xl -O3 --target=x86_64-unknown-linux-gnu -o sum-linux
+```
+
+Each is one file that needs nothing else.
+
+## Next
+
+- [Your first project](/start/first-project/): several files, packages, tests
+- [Ownership](/language/ownership/): the part that is new if you come from Go, C or a scripting language
+- [xlang on one page](/language/one-page/)

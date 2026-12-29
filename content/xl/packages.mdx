@@ -1,0 +1,73 @@
+---
+title: xl pkg
+description: Add, update and remove the packages of a project, and what is checked on the way.
+---
+
+A package is a git repository with `.xl` files. Its name is its address: `github.com/user/repo`.
+
+```sh
+xl pkg install github.com/hasirciogluhq/xl-color
+```
+
+This adds the newest release to `xlang.toml`, downloads it and writes `xlang.lock`. Then import it by the same name:
+
+```xlang norun
+from "std" import println
+from "github.com/hasirciogluhq/xl-color" import red
+
+@entry fn main() -> i32 {
+    println("{}", red("careful"))
+    return 0
+}
+```
+
+## Commands
+
+| Command | Does |
+| --- | --- |
+| `xl pkg install` | downloads what `xlang.toml` lists. Run it after cloning a project |
+| `xl pkg install PACKAGE` | adds a package and downloads it |
+| `xl pkg install PACKAGE@v1.2.0` | the same with a version, or a full commit hash |
+| `xl pkg add PACKAGE` | writes it to `xlang.toml` only |
+| `xl pkg update` | moves all packages to their newest release |
+| `xl pkg update PACKAGE` | moves one |
+| `xl pkg remove PACKAGE` | takes it out |
+| `xl pkg info PACKAGE` | versions, license, dependencies, known vulnerabilities |
+| `xl pkg list` | the locked packages |
+| `xl pkg tree` | which package needs which |
+| `xl pkg outdated` | those with a newer release |
+| `xl pkg clean` | deletes the downloads of all projects |
+
+`PACKAGE` is a repository, or a [short name](/registry/names/) of the package index. The files always get the repository.
+
+## Versions
+
+- A version is a git tag: `v1.2.0`. All three numbers are needed.
+- `v1.2.0-rc.1` is a version for trying out. It is never chosen by itself; name it.
+- One build has one version of each package. If your project lists a package, your version counts for all. If two packages need different versions of a third one that you do not list, `xl` stops with `E0743`: decide with `xl pkg add PACKAGE@VERSION`.
+
+## What is checked
+
+- The lock holds the commit of each version. If a tag later points to another commit, installing stops with `E0744`.
+- The first time a version is installed, its commit is compared with the one in the [package index](/registry/). A difference is refused, and known vulnerabilities are printed.
+- A short name that went to another package within the last 30 days is asked about. `--yes` takes it.
+
+## Without the index
+
+The index only lists packages; the code always comes from its repository. A repository that is not listed installs too.
+
+- `XL_REGISTRY=off` asks the index nothing. Then no name of a private repository leaves your machine.
+- `XL_REGISTRY=URL` asks another one.
+
+## Private repositories
+
+`xl` runs `git` with your settings, so an SSH key or a credential helper works. For SSH, name the address:
+
+```toml title="xlang.toml"
+[dependencies]
+"git.example.org/team/lib" = { version = "v0.3.1", source = "git@git.example.org:team/lib.git" }
+```
+
+## Next
+
+[xlang.toml and xlang.lock](/xl/manifest/), [Search](/xl/search/), [Publish your own](/registry/publish/)

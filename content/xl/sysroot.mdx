@@ -1,0 +1,31 @@
+---
+title: xl sysroot
+description: Fetch Microsoft's libraries for drivers and for programs with the C runtime, on any system.
+---
+
+Most Windows programs do not need this. You need it for:
+
+- a program that contains C or C++ code and uses `--crt=static` or `--crt=dynamic`
+- a [driver](/guides/windows-drivers/) that uses libraries of the driver kit
+
+```sh
+xl sysroot install --accept-license                               # everything for x64
+xl sysroot install --accept-license --arch x64,arm64 --parts sdk,wdk
+xl sysroot list
+xl sysroot remove
+```
+
+| Part | Content |
+| --- | --- |
+| `crt` | the C and C++ runtime |
+| `sdk` | the universal C runtime and the libraries of user mode |
+| `wdk` | the libraries of kernel mode; not for x86 |
+
+`--arch` takes `x64`, `arm64` and `x86`. The default is `x64` and all parts.
+
+## Rules
+
+- The libraries belong to Microsoft. `--accept-license` says that you accept its licenses; `xl sysroot --help` prints the links. Nothing is downloaded without it.
+- They work on macOS and Linux too, so a driver can be built there.
+- `xl build` adds them by itself when the target is Windows and the build needs them. In a developer prompt on Windows, the installed ones are used.
+- They are in `~/.xlang/sysroot/windows`.

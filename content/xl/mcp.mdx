@@ -1,0 +1,45 @@
+---
+title: xl mcp
+description: Give an AI agent this documentation and the package index through the Model Context Protocol.
+---
+
+`xl mcp` is a server that an AI agent starts on your machine. The agent can then look up the language, the standard library and packages instead of guessing. It only reads.
+
+## Set up
+
+Claude Code:
+
+```sh
+claude mcp add xlang -- xl mcp
+```
+
+Other programs take a file such as this:
+
+```json
+{ "mcpServers": { "xlang": { "command": "xl", "args": ["mcp"] } } }
+```
+
+## Its tools
+
+| Tool | Answers |
+| --- | --- |
+| `search_docs` | pages of this documentation for some words |
+| `read_doc` | one page as Markdown |
+| `search_packages` | packages of the index |
+| `get_package` | versions, dependencies, license, known vulnerabilities |
+| `resolve_name` | the repository behind a short name |
+| `list_files` | the files of a package version |
+| `read_file` | one of them |
+
+## Without it
+
+An agent that can fetch pages needs no server:
+
+| Address | Content |
+| --- | --- |
+| [/xlang.md](/xlang.md) | the language on one page, for the start of a conversation |
+| [/llms.txt](/llms.txt) | a list of all pages |
+| [/llms-full.txt](/llms-full.txt) | all pages in one file |
+| any page with `.md` in place of the last `/` | that page as Markdown |
+
+The package index has a server of its own on the web: [API and MCP](/registry/api/).

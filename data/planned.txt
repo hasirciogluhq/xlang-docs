@@ -1,10 +1,10 @@
 /packages/
 /packages/async/
-/start/editors/
-/xl/
-/xl/packages/
-/xl/sysroot/
-/xl/test/
+/registry/
+/registry/api/
+/registry/names/
+/registry/publish/
+/guides/build/
 /guides/c/
 /guides/cpp/
 /guides/rust/

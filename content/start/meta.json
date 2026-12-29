@@ -1,3 +1,6 @@
 {
-  "groups": [{ "title": "Get started", "pages": ["index"] }]
+  "groups": [
+    { "title": "Get started", "pages": ["index", "install", "first-program", "first-project"] },
+    { "title": "Set up", "pages": ["editors", "ai"] }
+  ]
 }

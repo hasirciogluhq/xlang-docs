@@ -1,0 +1,15 @@
+---
+title: xl completion
+description: Complete commands, options, packages and files with Tab.
+---
+
+Run the line for your shell once, then open a new terminal.
+
+| Shell | Line |
+| --- | --- |
+| zsh | `echo 'source <(xl completion zsh)' >> ~/.zshrc`; it must stand after `compinit` |
+| bash | `echo 'eval "$(xl completion bash)"' >> ~/.bashrc`; on macOS `~/.bash_profile` |
+| fish | `xl completion fish > ~/.config/fish/completions/xl.fish` |
+| PowerShell | `Add-Content $PROFILE 'xl completion powershell \| Out-String \| Invoke-Expression'` |
+
+Tab then completes the commands, their options, the tasks and packages of the project, installed versions and `.xl` files. An update of `xl` needs no change here.

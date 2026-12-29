@@ -1,0 +1,86 @@
+---
+title: xl test
+description: Run @test functions and *.test.xl files, choose among them, and use it in CI.
+---
+
+```sh
+xl test                       # everything
+xl test net/ json             # the files in net/, and those whose path contains "json"
+xl test 'crypto/**/*.test.xl' -x rsa
+xl test -q -j 4 --fail-fast
+```
+
+There are two kinds of tests.
+
+## Functions beside the code
+
+```xlang test title="main.xl"
+from "std" import assert
+
+fn double(x: i32) -> i32 { return x * 2 }
+
+@test fn doubles() { assert!(double(4) == 8) }
+@test fn keepsZero() { assert!(double(0) == 0) }
+```
+
+```text
+inline src/main.xl
+  ✓ doubles (0 ms)
+  ✓ keepsZero (0 ms)
+
+Tests  2 passed (2 inline tests, 0 files, 8 at a time)
+```
+
+- They are found in `index.xl` and `main.xl` of the project and in every file these import. A file that nothing imports is not found.
+- A failed test does not stop the others, not even when it crashes.
+- `assert!` prints the condition and the place. More about them in [Tests](/language/tests/).
+
+## Files of their own
+
+A file named `*.test.xl` is a program with an `@entry`. It passed when it returns 0. Use one for a test that needs a process of its own.
+
+```xlang title="copy.test.xl"
+from "std" import String, Vec
+
+@entry fn main() -> i32 {
+    local list = Vec<String>()
+    list.push(String("a"))
+    local copy = list.clone()
+    return copy.length() == 1 ? 0 : 1
+}
+```
+
+```text
+ PASS  copy.test.xl (338 ms)
+ FAIL  net/broken.test.xl (build failed)
+ FAIL  net/fail.test.xl (exit 1)
+```
+
+## Choosing
+
+| Pattern | Selects |
+| --- | --- |
+| `a.test.xl` | this file |
+| `net/` | every test file in the folder |
+| `'net/*.test.xl'` | `*` and `?` within a folder, `**` across folders |
+| `json` | files whose path contains it |
+
+A pattern selects files only. Then the `@test` functions do not run.
+
+## Options
+
+| Option | Meaning |
+| --- | --- |
+| `-x PATTERN` | not these |
+| `-j N` | so many files at once; default one per CPU |
+| `-q` | prints the output of failures only |
+| `--fail-fast` | stops at the first failure |
+| `--list` | prints what would run |
+| `--no-color` | plain text |
+| `-- ARGS` | arguments for the test programs |
+
+Other options go to the compiler: `xl test -O3`, `xl test -D TRACE`.
+
+## In CI
+
+The exit code is 0 only when everything passed. `xl new --ci` writes a workflow for GitHub.

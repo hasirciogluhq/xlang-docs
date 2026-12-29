@@ -1,0 +1,52 @@
+---
+title: Editors
+description: Errors while typing, completion and formatting in VS Code, Zed, Neovim and others.
+---
+
+All of them use the language server [xl-lsp](https://github.com/hasirciogluhq/xl-lsp), which asks the compiler. [`xl`](/start/install/) with a compiler and the standard library must be installed.
+
+## VS Code
+
+```sh
+code --install-extension hasircioglu.xl-vscode
+```
+
+Or search the extensions for "xlang". It fetches the language server by itself and has commands for run, build, test and packages. For editors built on VS Code, install the `.vsix` of the newest [release](https://github.com/hasirciogluhq/xl-vscode/releases).
+
+If the errors look wrong, run "xlang: Show Compiler, Std and Module Roots" from the command palette.
+
+## Zed
+
+The extension is not in Zed's list yet. Clone [xl-zed](https://github.com/hasirciogluhq/xl-zed), then choose "zed: install dev extension" and the folder.
+
+## Neovim
+
+Put `xl-lsp` from its [releases](https://github.com/hasirciogluhq/xl-lsp/releases) on your `PATH`:
+
+```lua
+vim.filetype.add({ extension = { xl = "xlang" } })
+vim.lsp.config("xl_lsp", {
+  cmd = { "xl-lsp" },
+  filetypes = { "xlang" },
+  root_markers = { "xlang.toml", ".git" },
+})
+vim.lsp.enable("xl_lsp")
+```
+
+This form needs Neovim 0.11 or later.
+
+## Others
+
+Any editor with the Language Server Protocol can start `xl-lsp`: it takes no arguments and speaks over standard input and output.
+
+| Feature | |
+| --- | --- |
+| errors and warnings while typing | yes |
+| hover, go to definition, completion | yes |
+| types and sizes shown in the line | yes |
+| formatting, through `xl fmt` | yes |
+| rename, find references | not yet |
+
+## Without a language server
+
+`xl watch check` in a terminal prints the errors again after each save.

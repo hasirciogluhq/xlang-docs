@@ -1,0 +1,21 @@
+---
+title: Errors of xl
+description: The codes that xl itself reports, and what to do.
+---
+
+`xl` prints `error[CODE]: message` and a line with `fix:`. Errors in your code come from the compiler and have [pages of their own](/compiler/errors/).
+
+| Code | Meaning | Do this |
+| --- | --- | --- |
+| `E0711` | the file is not there, or there is no `main.xl` | name the file, or go to the project folder |
+| `E0740` | a wrong argument, or a wrong line in `xlang.toml`, `xlang.lock` or `xlang.local.toml` | the message names the line |
+| `E0741` | a package is not installed, or its files are not those of the lock | `xl pkg install` |
+| `E0742` | a version is not written as one, or `latest` or `branch` stands in a package for others | `v1.2.0`, or a full commit hash |
+| `E0743` | two packages need different versions of a third | `xl pkg add PACKAGE@VERSION` |
+| `E0744` | git failed, there is no release, or a tag moved to another commit | read what git says; ask the author about a moved tag |
+| `E0745` | the package index or the documentation did not answer, or does not know the name | check the network; name the repository |
+| `E0746` | the package index has another commit for this version, or the short name went to another package lately | do not install a version whose commit differs; `--yes` when you want the new package of a name |
+| `E0790` | no compiler or no standard library | `xl lc install`, `xl std install` |
+| `E0791` | a release was not found or not downloaded | check the version and the network |
+| `E0792` | a download differs from its checksum | try again; if it stays, do not use it |
+| `E0793` | an installation did not finish; what was there stays | the message has the reason |

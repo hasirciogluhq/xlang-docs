@@ -1,0 +1,102 @@
+---
+title: xlang.toml and xlang.lock
+description: Every key of the files that describe a project, with examples.
+---
+
+| File | Written by | In git |
+| --- | --- | --- |
+| `xlang.toml` | you and `xl pkg` | yes |
+| `xlang.lock` | `xl pkg` only | yes |
+| `xlang.local.toml` | you, for your machine | no |
+| `.xlang/` | builds | no |
+
+## xlang.toml
+
+```toml
+[package]
+name = "github.com/me/shapes"
+root = "src"
+edition = "2027-q1-merve"
+
+[scripts]
+serve = "xl run src/main.xl"
+
+[fmt]
+indent = 4
+
+[dependencies]
+"github.com/user/repo" = "v1.2.0"
+```
+
+### [package]
+
+| Key | Meaning |
+| --- | --- |
+| `name` | the name. If it is the repository, tests and examples of the project can import it as its users do: `from "github.com/me/shapes" import area` |
+| `root` | the folder of the sources. With `root = "src"`, users import `"github.com/me/shapes"` and get `src/index.xl` |
+| `edition` | the edition of the language; there is one |
+
+### [dependencies]
+
+| Value | Means |
+| --- | --- |
+| `"v1.2.0"` | this release |
+| `"latest"` | the newest release; the lock keeps the one that was found |
+| `{ tag = "nightly" }` | any tag |
+| `{ branch = "main" }` | the head of a branch; the lock keeps the commit, `xl pkg update` moves it |
+| `{ rev = "3f1c…" }` | one commit, with all 40 digits |
+| `{ path = "../local" }` | a folder on this machine, used as it is |
+| `{ version = "v0.3.1", source = "git@host:team/lib.git" }` | the same package from another address |
+
+- A package for others must not use `latest` or `branch` (`E0742`).
+- An entry is on one line. Comments begin with `#`.
+- `xl pkg` changes only the lines it must; your comments stay.
+
+[`[scripts]`](/xl/task/) and [`[fmt]`](/xl/fmt/) have their own pages. Other tables are left alone.
+
+## xlang.lock
+
+```toml
+[[package]]
+name = "github.com/hasirciogluhq/xl-color"
+version = "v0.2.3"
+commit = "34cb693e9b2c73142fc3542e59dd39357fa16aa0"
+source = "https://github.com/hasirciogluhq/xl-color.git"
+```
+
+It holds the exact commit of every package, also of those that your packages need (`indirect = true`). Everybody who builds the project gets the same code. Do not edit it.
+
+## xlang.local.toml
+
+What only your machine should use, for example a checkout of a package that you are changing:
+
+```toml
+[modules]
+"github.com/user/repo" = "../repo"
+
+[toolchain]
+xlc = "../xlc/build/xlc"
+std = "../xl-std"
+
+[build]
+flags = ["-DdebugLog=true"]
+```
+
+| Table | Meaning |
+| --- | --- |
+| `[modules]` | a folder in place of a package |
+| `[toolchain]` | another compiler or standard library |
+| `[build] flags` | options for every call of the compiler |
+
+Paths that begin with `./` or `../` start at the project.
+
+## Which one counts
+
+The compiler and the standard library come from the first of these that names them:
+
+1. `--std=DIR` on the command line
+2. `XLC` and `XLANG_STD`
+3. `xlang.local.toml`
+4. the active ones of `xl lc` and `xl std`
+
+[`xl env`](/xl/env/) shows the result.

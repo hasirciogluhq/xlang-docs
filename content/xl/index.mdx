@@ -1,0 +1,76 @@
+---
+title: The xl tool
+description: One program for the whole work with xlang, with a list of every command.
+---
+
+`xl` makes projects, builds, runs and tests them, formats code, fetches packages, and installs the compiler and the standard library. It is the only thing you [install](/start/install/) by hand.
+
+```sh
+xl new hello          # a project in hello/
+cd hello
+xl run                # build and run it
+xl test               # run its tests
+xl pkg install github.com/hasirciogluhq/xl-color
+```
+
+## Every command
+
+| Command | Does |
+| --- | --- |
+| [`xl new NAME`](/xl/new/), `xl init` | a new project |
+| [`xl run`](/xl/run/) | builds a program and runs it |
+| [`xl build`](/xl/build/) | writes a program, a library or an object |
+| [`xl check`](/xl/check/) | reports errors and writes nothing |
+| [`xl test`](/xl/test/) | runs the tests |
+| [`xl watch`](/xl/watch/) | runs, builds, checks or tests again after each change |
+| [`xl task NAME`](/xl/task/) | runs a command of `[scripts]` in `xlang.toml` |
+| [`xl fmt`](/xl/fmt/) | formats the code |
+| [`xl pkg`](/xl/packages/) | the packages of a project |
+| [`xl search`](/xl/search/) | finds packages |
+| [`xl install`](/xl/install/), `xl uninstall` | programs from git, for you as a user |
+| [`xl lc`](/xl/toolchain/), `xl std` | the installed compilers and standard libraries |
+| [`xl sysroot`](/xl/sysroot/) | Microsoft's libraries, for some Windows builds |
+| [`xl self-update`](/xl/self-update/) | the newest `xl` |
+| [`xl env`](/xl/env/) | what a build of a file would use |
+| [`xl clean`](/xl/clean/) | deletes the build cache |
+| [`xl docs`](/xl/docs/) | searches this documentation |
+| [`xl mcp`](/xl/mcp/) | gives AI agents this documentation and the packages |
+| [`xl completion`](/xl/completion/) | completion with Tab in your shell |
+| `xl version`, `xl help` | the version, the list of commands |
+
+`xl COMMAND --help` describes a command in the terminal.
+
+## Rules
+
+- **Options of the compiler pass through.** `xl build`, `run`, `check` and `test` hand each option they do not know to [`xlc`](/compiler/options/).
+- **Builds never use the network.** Only commands that fetch something do: `pkg`, `search`, `install`, `lc`, `std`, `sysroot`, `docs`, `mcp`, `self-update`.
+- **A project** is the folder of the nearest `xlang.toml` above the current one.
+
+## Exit codes
+
+`0` done, `1` an error, `2` a wrong command line. `xl run` and `xl task` return the exit code of what they ran.
+
+## Where things are
+
+| Path | Content |
+| --- | --- |
+| `~/.xlang/xlc/TAG` | compilers |
+| `~/.xlang/std/TAG` | standard libraries |
+| `~/.xlang/pkg` | downloaded packages, for all projects |
+| `~/.xlang/bin` | programs from `xl install` |
+| `~/.xlang/cache` | what builds and `xl docs` keep |
+| `.xlang/` in a project | what builds of this project keep |
+
+On Windows, `~` is `%USERPROFILE%`.
+
+## Environment variables
+
+| Variable | Meaning |
+| --- | --- |
+| `XLANG_HOME` | another folder than `~/.xlang` |
+| `XLC`, `XLANG_STD` | the path of a compiler, of a standard library, in place of the active ones |
+| `XL_REGISTRY` | another package index, or `off` |
+| `XL_DOCS` | another documentation site |
+| `XL_VERBOSE=1` | prints the command line of `xlc` |
+| `XLANG_MIRROR` | a folder or URL that has the releases, for machines without access to GitHub |
+| `NO_COLOR` | no colors |

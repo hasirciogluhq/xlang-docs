@@ -1,0 +1,21 @@
+---
+title: xl docs
+description: Search and read this documentation in the terminal.
+---
+
+```sh
+xl docs class drop                  # pages that have both words
+xl docs --page /language/classes/   # a page as Markdown
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--limit N` | at most N pages, up to 50; default 10 |
+| `--json` | one JSON object |
+| `--page ADDRESS` | prints a page: the address from the results, or its URL |
+
+Each word must fit the beginning of a word on the page: `iter` finds "iterator".
+
+What was read is kept for a day, and longer while there is no network. `XL_DOCS=URL` names another site.
+
+An AI agent gets the same through [`xl mcp`](/xl/mcp/).

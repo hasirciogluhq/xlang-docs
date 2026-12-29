@@ -1,0 +1,45 @@
+---
+title: xl check
+description: See errors and warnings without building.
+---
+
+```sh
+xl check              # main.xl of the project and all it imports
+xl check lib.xl       # another root
+```
+
+`xl check` writes nothing and is the fastest answer to "is this code right?".
+
+```xlang fails=E0708 title="main.xl"
+@entry fn main() -> i32 {
+    local count: i32 = 3
+    local ready: bool = count
+    return 0
+}
+```
+
+The exit code is 0 without errors and 1 with them.
+
+## Reading a message
+
+```text
+error[E0706]: unknown name `total`
+ --> main.xl:3:12
+  |
+3 |     return total    <======= not found in any scope
+  |
+```
+
+| Part | Meaning |
+| --- | --- |
+| `error` or `warning` | a warning does not stop the build |
+| `E0706` | the code: [its page](/compiler/errors/), or `xlc --explain E0706` |
+| `main.xl:3:12` | file, line, column |
+| `<=======` | what is wrong at this place, and often how to fix it |
+
+## Rules
+
+- Only files that the root imports are looked at.
+- A generic function is checked for the types it is used with.
+- For programs that read the messages there is [JSON](/compiler/machine-output/): `--diag-format=json`.
+- Checks for another system: `xl check --target=x86_64-pc-windows-msvc`.

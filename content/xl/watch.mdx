@@ -1,0 +1,22 @@
+---
+title: xl watch
+description: Run, check, build or test again whenever a source changes.
+---
+
+```sh
+xl watch                            # xl run, started again after each change
+xl watch run app.xl --port 8080
+xl watch check
+xl watch test net/ -q
+xl watch build app.xl -o app
+```
+
+It takes the arguments of the command it repeats. Ctrl+C ends it.
+
+## Rules
+
+- With `run`, the old program is asked to end (`SIGTERM`) and is killed after two seconds. Then the new one is built and started. On Windows it is ended at once.
+- If the build fails, the errors are printed and `xl` waits for the next change.
+- Watched are the `.xl` files, `xlang.toml`, `xlang.lock` and `xlang.local.toml` of the project, and of packages used from a folder. Folders named `build` or `node_modules`, or beginning with a dot, are not.
+- Saving a file without a change does nothing.
+- Its own messages go to stderr.

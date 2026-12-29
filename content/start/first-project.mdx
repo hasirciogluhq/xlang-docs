@@ -1,0 +1,131 @@
+---
+title: First project
+description: A project with two files, a package, tests and a release build.
+---
+
+## 1. Create it
+
+```sh
+xl new notes main
+cd notes
+xl run
+```
+
+```text
+notes/
+  xlang.toml       name, packages, tasks
+  src/main.xl      the program
+  .gitignore
+```
+
+## 2. Add a file
+
+Each file is a module. `src/note.xl`:
+
+```xlang file title="note.xl"
+from "std" import String, assert
+
+/// A line of text that can be done.
+export struct Note {
+    text: String
+    done: bool
+}
+
+export fn noteOf(text: str) -> Note {
+    return Note { text: String(text), done: false }
+}
+
+export fn mark(note: *Note) -> str {
+    return note.done ? "[x]" : "[ ]"
+}
+
+@test fn aNewNoteIsOpen() {
+    local note = noteOf("milk")
+    assert!(mark(&note) == "[ ]")
+}
+```
+
+`export` makes a name visible to other files. `src/main.xl`:
+
+```xlang title="main.xl"
+from "std" import Vec, println
+from "note" import Note, noteOf, mark
+
+@entry fn main() -> i32 {
+    local notes = Vec<Note>()
+    notes.push(noteOf("buy milk"))
+    notes.push(noteOf("write xlang"))
+    notes.get(1).done = true
+
+    for note in notes {
+        println("{} {}", mark(note), &note.text)
+    }
+    return 0
+}
+```
+
+```output
+[ ] buy milk
+[x] write xlang
+```
+
+`"note"` is the file `note.xl` beside the one that imports it.
+
+## 3. Test
+
+```sh
+xl test
+```
+
+```text
+inline src/main.xl
+  ✓ aNewNoteIsOpen (0 ms)
+
+Tests  1 passed (1 inline tests, 0 files, 8 at a time)
+```
+
+`xl test` finds the test in `note.xl` because `main.xl` imports it.
+
+## 4. Use a package
+
+```sh
+xl search color
+xl pkg install github.com/hasirciogluhq/xl-color
+```
+
+```xlang title="colors.xl"
+from "std" import println
+from "github.com/hasirciogluhq/xl-color" import green, setEnabled
+
+@entry fn main() -> i32 {
+    setEnabled(false)
+    println("{}", green("done"))
+    return 0
+}
+```
+
+```output
+done
+```
+
+Without the `setEnabled(false)`, the word is green in a terminal. `xlang.toml` now has the package, `xlang.lock` its exact commit. Put both in git.
+
+## 5. Work
+
+```sh
+xl watch            # builds and starts again after each change
+xl check            # only the errors
+xl fmt              # formats
+```
+
+## 6. Release
+
+```sh
+xl build -O3 -o notes
+```
+
+`xl init --ci` adds workflows that test each push on GitHub and build releases for all systems.
+
+## Next
+
+[What can I build?](/guides/build/), [Modules](/language/modules/), [xlang.toml](/xl/manifest/)

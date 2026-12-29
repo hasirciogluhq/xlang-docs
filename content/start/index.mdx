@@ -34,9 +34,33 @@ sum = 5
 1: Grace
 ```
 
-## Where to go
+## Begin
 
 <Cards>
-  <Card title="Source" href="https://github.com/hasirciogluhq/xlang" icon="github">The xl tool and the issues of the language.</Card>
-  <Card title="Packages" href="https://xl-packages.hasircioglu.workers.dev" icon="package">Libraries written in xlang, ready to install.</Card>
+  <Card title="Install" href="/start/install/" icon="install">One command for macOS, Linux and Windows</Card>
+  <Card title="First program" href="/start/first-program/" icon="rocket">Write, run and change a program in ten minutes</Card>
+  <Card title="xlang on one page" href="/language/one-page/" icon="files">All of the syntax, short, for people and AI agents</Card>
+  <Card title="The language" href="/language/" icon="code">A page for each part, with programs that run</Card>
 </Cards>
+
+## Look something up
+
+<Cards>
+  <Card title="The xl tool" href="/xl/" icon="terminal">Every command</Card>
+  <Card title="Standard library" href="/std/" icon="books">Collections, text, files, network, threads, crypto</Card>
+  <Card title="Compiler" href="/compiler/" icon="cpu">Options, targets, error codes, proofs</Card>
+  <Card title="Packages" href="https://xl-packages.hasircioglu.workers.dev" icon="package">Libraries written in xlang, ready to install</Card>
+</Cards>
+
+## How it differs
+
+| | xlang |
+| --- | --- |
+| Memory | an owner drops its value at the end of its block; `new` and `delete` by hand where you want. No garbage collector |
+| Errors | `Result` and `?` for what a caller can handle, a panic for mistakes in the program |
+| Checks | uses after a move, addresses that leave their function, missing cases of a `switch`: when compiling. Indexes: while running |
+| Proofs | [`xlc --verify`](/compiler/verify/) shows for all inputs that a function does not break its contract |
+| Building | one tool, no build files. Every machine builds for every target |
+| Other code | calls C directly and is called from it, with a header it writes itself |
+
+There is [no borrow checker](/language/ownership/): the compiler finds many wrong addresses, not all. xlang is before version 1.0, and forms may still change. [Known limitations](/compiler/limitations/) says what is missing.

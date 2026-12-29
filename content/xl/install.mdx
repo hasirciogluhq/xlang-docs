@@ -1,0 +1,26 @@
+---
+title: xl install
+description: Build a program from its git repository and install it for yourself.
+---
+
+```sh
+xl install github.com/user/tool           # the newest release; again: update it
+xl install github.com/user/tool@v1.2.0    # a version, or a full commit hash
+xl install --list                         # what is installed
+xl uninstall tool
+```
+
+The program is built on your machine with `-O2` and the packages of its own `xlang.lock`. It goes to `~/.xlang/bin`. If that folder is not on your `PATH`, `xl` says so.
+
+| Option | Meaning |
+| --- | --- |
+| `--source URL` | clones from there, a folder too |
+| `--force` | builds it again, for example after an update of the compiler |
+| `--yes` | takes a short name that changed hands lately |
+
+## Rules
+
+- The repository needs a `main.xl` at its root or in its `root` folder. Without one it is a library (`E0711`): use [`xl pkg install`](/xl/packages/).
+- The name is the last part of the address. Two programs with the same last part cannot both be installed.
+- If the build fails (`E0793`), the installed version stays.
+- Building a program does not run it, but running it does. Install what you trust.

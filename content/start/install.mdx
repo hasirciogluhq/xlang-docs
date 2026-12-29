@@ -1,0 +1,99 @@
+---
+title: Install
+description: Install xl, the compiler and the standard library on macOS, Linux or Windows.
+---
+
+Three commands: the first installs the tool `xl`, the others the compiler and the standard library.
+
+<Tabs>
+<Tab title="macOS and Linux">
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hasirciogluhq/xlang/main/scripts/install.sh | bash
+xl lc install
+xl std install
+```
+
+</Tab>
+<Tab title="Windows (PowerShell)">
+
+```powershell
+irm https://raw.githubusercontent.com/hasirciogluhq/xlang/main/scripts/install.ps1 | iex
+xl lc install
+xl std install
+```
+
+</Tab>
+</Tabs>
+
+Check it:
+
+```sh
+xl version
+xl lc list
+xl std list
+```
+
+You also need `git`: `xl` reads release tags and packages with it. No C compiler and no other tool is needed.
+
+## Which systems
+
+| | x86-64 | arm64 |
+| --- | --- | --- |
+| macOS 12 or later | yes | yes |
+| Linux | yes | yes |
+| Windows | yes | build on another machine: `--target=aarch64-pc-windows-msvc` |
+
+`xl` [builds for more systems](/compiler/targets/) than it runs on.
+
+## What the script does
+
+It downloads the archive of the newest `xl`, compares its SHA-256 with the list of the release, and puts the program into `~/.local/bin` (on Windows `%LOCALAPPDATA%\xlang\bin`, which it adds to `PATH`). It needs no administrator.
+
+| Option | Meaning |
+| --- | --- |
+| `--version TAG` | a certain release |
+| `--dir FOLDER` | another folder |
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hasirciogluhq/xlang/main/scripts/install.sh | bash -s -- --dir ~/bin
+```
+
+On Windows set `$env:XL_VERSION` and `$env:XL_INSTALL_DIR` instead.
+
+## When something fails
+
+| Message | Do this |
+| --- | --- |
+| `xl: command not found` | add `~/.local/bin` to `PATH`: `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc`, then open a new terminal |
+| `error[E0790]`: no compiler | `xl lc install` and `xl std install` |
+| `error[E0791]`: download failed | check the network. Proxy variables such as `HTTPS_PROXY` are not read |
+| certificates on a small Linux image | install the package `ca-certificates` |
+
+## Update
+
+```sh
+xl self-update && xl lc update && xl std update
+```
+
+## In a container
+
+```dockerfile
+FROM debian:stable-slim
+RUN apt-get update && apt-get install -y curl git ca-certificates
+RUN curl -fsSL https://raw.githubusercontent.com/hasirciogluhq/xlang/main/scripts/install.sh | bash
+ENV PATH="/root/.local/bin:${PATH}"
+RUN xl lc install && xl std install
+```
+
+## Remove
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hasirciogluhq/xlang/main/scripts/uninstall.sh | bash
+```
+
+It lists what it finds and asks before it deletes. On Windows: `irm https://raw.githubusercontent.com/hasirciogluhq/xlang/main/scripts/uninstall.ps1 | iex`.
+
+## Next
+
+[Your first program](/start/first-program/)

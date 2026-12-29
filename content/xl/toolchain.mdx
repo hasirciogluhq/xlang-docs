@@ -1,0 +1,33 @@
+---
+title: xl lc, xl std
+description: Install, update and switch versions of the compiler and the standard library.
+---
+
+`xl lc` is for the compiler, `xl std` for the standard library. Both have the same commands.
+
+```sh
+xl lc update                     # the newest compiler
+xl std update                    # the newest standard library
+xl lc install v1.0.0-rc.32       # a certain one
+xl lc list                       # installed ones; * marks the active one
+xl lc use v1.0.0-rc.32           # switch
+xl lc remove v1.0.0-rc.22
+xl lc clean                      # remove all but the active one
+```
+
+Several versions can be installed. One of each is active and used by every build.
+
+## For one project
+
+`xlang.local.toml` [names others](/xl/manifest/) for one project. For one call:
+
+```sh
+XLC=/path/to/xlc xl build main.xl
+xl build main.xl --std=/path/to/xl-std
+```
+
+## Rules
+
+- Downloads are compared with the SHA-256 list of the release. A difference is `E0792`, and nothing is installed.
+- Compiler and standard library are released separately. Update both; an old library may not compile with a new compiler.
+- For machines without access to GitHub, `XLANG_MIRROR` names a folder or URL with the release files.

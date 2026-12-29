@@ -1,0 +1,29 @@
+---
+title: xl search
+description: Find packages in the package index from the terminal.
+---
+
+```sh
+xl search http server
+```
+
+```text
+github.com/hasirciogluhq/xl-http v0.6.1  (Apache-2.0, used by 4)
+    HTTP types and HTTP/1.1, HTTP/2 and HTTP/3 connections, with no sockets of its own
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--keyword WORD` | only packages with exactly this keyword |
+| `--sort ORDER` | `relevance`, `dependents`, `updated`, `added` or `name` |
+| `--limit N` | at most N, up to 100; default 20 |
+| `--json` | one JSON object |
+
+All words must fit the name, a keyword or the description. Then:
+
+```sh
+xl pkg info github.com/hasirciogluhq/xl-http      # more about one
+xl pkg install github.com/hasirciogluhq/xl-http   # add it
+```
+
+The same index has a [website](https://xl-packages.hasircioglu.workers.dev) and an [API](/registry/api/).

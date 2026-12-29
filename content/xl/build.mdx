@@ -1,0 +1,44 @@
+---
+title: xl build
+description: Write a program, a library or an object, for this or another system.
+---
+
+```sh
+xl build                                 # main.xl of the project
+xl build app.xl -O3 -o app               # optimized, with a name
+xl build app.xl --target=x86_64-pc-windows-msvc -O3 -o app.exe
+xl build lib.xl --emit=shared -o libname.so
+xl build app.xl helper.o vendor/libz.a   # with objects and libraries
+```
+
+| Option | Meaning |
+| --- | --- |
+| `-o FILE` | the output |
+| `-O0` to `-O3` | [optimization](/compiler/optimization/); take `-O3` for a release |
+| `-g` | [for a debugger](/compiler/debugging/) |
+| `--target=TRIPLE` | [another system](/compiler/targets/) |
+| `--emit=KIND` | [a library, an object, a header, a driver](/compiler/outputs/) |
+| `-D NAME=VALUE` | a name for [`#if`](/language/conditional/) |
+| `--no-cache` | compile everything |
+| `--std=DIR` | another standard library |
+
+All others are in [Options](/compiler/options/).
+
+## Rules
+
+- Options may stand before and after the file.
+- Other arguments are objects and libraries to link.
+- `-O0` to `-O1` compile only [what changed](/compiler/incremental/). `-O2` and `-O3` compile everything.
+- The network is not used. If a package is missing, run `xl pkg install`.
+- `--progress=none` prints errors only.
+
+## A release for several systems
+
+```sh
+for t in aarch64-apple-darwin x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+    xl build -O3 --target=$t -o app-$t
+done
+xl build -O3 --target=x86_64-pc-windows-msvc -o app-windows.exe
+```
+
+This runs on any one machine. `xl new --ci` writes a workflow that does it.

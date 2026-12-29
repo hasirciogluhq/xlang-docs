@@ -1,0 +1,65 @@
+---
+title: xl run
+description: Build a program and run it at once, with arguments.
+---
+
+```sh
+xl run                            # main.xl of the project
+xl run hello.xl                   # one file, no project needed
+xl run hello.xl input.txt -v      # input.txt and -v go to the program
+xl run -O3 hello.xl               # options before the file go to the compiler
+xl run -- --port 8080             # main.xl of the project, with arguments
+```
+
+## The smallest program
+
+```xlang title="hello.xl"
+from "std" import println
+
+@entry fn main() -> i32 {
+    println("hello")
+    return 0
+}
+```
+
+```output
+hello
+```
+
+## Arguments
+
+```xlang title="args.xl"
+from "std" import println
+from "std/os/args" import fromArgv
+
+@entry fn main(argc: i32, argv: **u8) -> i32 {
+    local args = fromArgv(argc, argv)
+    for arg, i in args {
+        if i > 0 { println("{}: {}", i, arg) }
+    }
+    return 0
+}
+```
+
+`xl run args.xl one two` prints:
+
+```text
+1: one
+2: two
+```
+
+The first element is the path of the program.
+
+## Rules
+
+- Everything after the file, or after `--`, belongs to the program.
+- Without a file, `xl` takes `main.xl` of the project folder, then of its `root` folder (`src/main.xl`), then of the current folder.
+- The exit code of the program becomes the one of `xl run`.
+- The program is built in a temporary folder that is deleted afterwards. To keep it, use [`xl build`](/xl/build/).
+
+## Mistakes
+
+```sh
+xl run hello.xl -O3      # wrong: -O3 goes to the program
+xl run -O3 hello.xl      # right
+```

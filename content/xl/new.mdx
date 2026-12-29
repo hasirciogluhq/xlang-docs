@@ -1,0 +1,93 @@
+---
+title: xl new, xl init
+description: Start a program or a library, with or without workflows that test and release it.
+---
+
+```sh
+xl new hello          # a program in hello/
+xl new shapes lib     # a library in shapes/
+xl init               # a program in the current folder
+xl init lib           # a library in the current folder
+xl new hello --ci     # with GitHub workflows
+```
+
+## What a program gets
+
+```text
+hello/
+  xlang.toml
+  .gitignore
+  src/main.xl
+```
+
+```toml title="xlang.toml"
+[package]
+name = "hello"
+root = "src"
+edition = "2027-q1-merve"
+
+[dependencies]
+```
+
+```xlang title="src/main.xl"
+from "std" import println
+from "std/testing" import assert
+
+fn greeting() -> str {
+    return "hello from hello"
+}
+
+@entry
+fn main() -> i32 {
+    println(greeting())
+    return 0
+}
+
+@test
+fn greetsWithTheProjectName() {
+    assert!(greeting() == "hello from hello")
+}
+```
+
+```output
+hello from hello
+```
+
+`xl run` and `xl test` work at once.
+
+## What a library gets
+
+`src/index.xl` is what users import. It passes on the names of `src/lib.xl`:
+
+```xlang file title="lib.xl"
+from "std" import String, format
+
+/// Greets `name`.
+export fn greet(name: *String) -> String {
+    return format("hello {}", name)
+}
+```
+
+```xlang module title="index.xl"
+export * from "lib"
+```
+
+## Workflows: --ci
+
+`--ci` also writes GitHub Actions workflows:
+
+| File | Does |
+| --- | --- |
+| `.github/workflows/ci.yml` | builds and tests every push |
+| `.github/workflows/release.yml` | keeps a pull request open with the next version, made from the commit messages. Merging it makes the release; a program gets an archive for each system |
+| `.github/workflows/publish.yml` | tells the [package index](/registry/publish/) about a release |
+| `release-please-config.json`, `.release-please-manifest.json` | settings of the release |
+
+Do this once in the repository on GitHub: Settings, Actions, General, turn on "Allow GitHub Actions to create and approve pull requests".
+
+`xl init --ci` in a project that exists adds only these files.
+
+## Rules
+
+- Nothing is overwritten. If a file is there, `xl` stops with `E0740` and writes nothing.
+- Without `main` or `lib`, `xl` asks in a terminal. In a script it makes a program.
