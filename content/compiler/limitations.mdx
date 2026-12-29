@@ -1,6 +1,6 @@
 ---
 title: Known limitations
-description: What xlc 1.0.0-rc.32 cannot do yet or does not check, each tried with that version.
+description: What xlc 1.0.0-rc.34 cannot do yet or does not check, each tried with that version.
 ---
 
 xlang is before version 1.0: forms may still change, and there is no promise that old code compiles. This list holds what surprises people. What xlang leaves out on purpose is in [What xlang does not have](/language/not-in-xlang/).
@@ -28,7 +28,6 @@ xlang is before version 1.0: forms may still change, and there is no promise tha
 | A `==` for an enum with values must be written (`E0709`) | `fn ==` |
 | Integers are no keys of a `HashMap` | `I32Key`, `I64Key`, `U64Key` |
 | `format` and `println` do not run at compile time (`E0782`) | `Source` of `std/meta` |
-| Another file cannot call an exported alias, `export fn b = a` (`E0727`, a mistake of the compiler) | export the function itself, or write a function that calls it |
 | Macro arguments cannot be turned into text by a `macro` | a `@macro fn`, which gets the text |
 
 ## Targets

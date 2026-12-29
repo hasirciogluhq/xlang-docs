@@ -545,7 +545,7 @@
   "id": "github.com/hasirciogluhq/xl-web",
   "name": "xl-web",
   "description": "Web framework for xlang on xl-fiber and xl-http: router, middleware, typed JSON, TLS, WebSocket and a multi-core server",
-  "latest": "v0.8.1",
+  "latest": "v0.8.2",
   "license": "Apache-2.0",
   "keywords": [
    "web",
