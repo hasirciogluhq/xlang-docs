@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.3](https://github.com/hasirciogluhq/xlang-docs/compare/v0.1.2...v0.1.3) (2026-12-26)
+
+
+### Documentation
+
+* link to the main branch of xlang ([6b42664](https://github.com/hasirciogluhq/xlang-docs/commit/6b42664de8b31b5646bdd015aaf99318acf81797))
+* **xl:** download rules, unpublished releases and building xl with its packages ([5043379](https://github.com/hasirciogluhq/xlang-docs/commit/504337935ed0926f0eae35b1c5c2a40721620b3c))
+* **xl:** what unpacking a release refuses ([efd0b3b](https://github.com/hasirciogluhq/xlang-docs/commit/efd0b3b56d951edd795100ff92e20d796df2df91))
+
 ## [0.1.2](https://github.com/hasirciogluhq/xlang-docs/compare/v0.1.1...v0.1.2) (2026-12-25)
 
 
