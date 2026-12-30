@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.2.0](https://github.com/hasirciogluhq/xlang-docs/compare/v0.1.3...v0.2.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **site:** new site with tabs, search, plain text addresses and generated references
+
+### Features
+
+* **site:** every whole program of the pages as a file ([0fba636](https://github.com/hasirciogluhq/xlang-docs/commit/0fba63656b4732b5dd4e33e5dc7712a84425a811))
+* **site:** new site with tabs, search, plain text addresses and generated references ([9c69756](https://github.com/hasirciogluhq/xlang-docs/commit/9c6975638e8e7b1c24dc5362f7c08327ae180319))
+
+
+### Bug Fixes
+
+* **site:** mark only the open page in the menu ([d04e60f](https://github.com/hasirciogluhq/xlang-docs/commit/d04e60fb5c4bd2234bdd4a3f62428d309a7e5a6d))
+* **site:** the header fits on a phone ([91a4519](https://github.com/hasirciogluhq/xlang-docs/commit/91a4519e8a8f57f521d5557fa4ea98445c69c2b1))
+
+
+### Documentation
+
+* arrays in JSON, lines(), a lock alone, when a short name works ([c815467](https://github.com/hasirciogluhq/xlang-docs/commit/c8154679d714c2f5d0904c670861252e4a8a400a))
+* **compiler:** options, targets, linker, proofs, debugging and known limitations ([9d5537c](https://github.com/hasirciogluhq/xlang-docs/commit/9d5537c208a84a452b937c398414447d58c5d1cf))
+* examples that need a system library are compiled, not linked ([e71557f](https://github.com/hasirciogluhq/xlang-docs/commit/e71557fe47c6594335a5c57a5567d9e1ffd1467e))
+* guides of the standard library, packages, registry and error examples ([af4b224](https://github.com/hasirciogluhq/xlang-docs/commit/af4b224f6aba4039b38d2f876cba489f085d0ae2))
+* **guides:** bare metal, Cortex-M and Windows drivers ([3236b42](https://github.com/hasirciogluhq/xlang-docs/commit/3236b427b9f590f5d66be55a06ced42d5235bd5d))
+* **guides:** C, C++ and Rust in both directions, what can be built, short names in xlang.toml ([4310b21](https://github.com/hasirciogluhq/xlang-docs/commit/4310b216ecbb148897d141d1069fceae02705866))
+* **guides:** coming from seven languages, and 18 recipes ([0dd21d6](https://github.com/hasirciogluhq/xlang-docs/commit/0dd21d64e774c076cc876213134304380401a15c))
+* **language:** the whole language, one page per topic, with checked examples ([fc46398](https://github.com/hasirciogluhq/xlang-docs/commit/fc463981f5a4490e14ab340273bae9767645cb91))
+* **packages:** dynamic loading into another process, from a kernel and a driver, and into the program ([b2fd298](https://github.com/hasirciogluhq/xlang-docs/commit/b2fd2986122d41bb6dbe1163396fad707d5530fe))
+* **xl:** a page per command, and the start pages ([616e6b9](https://github.com/hasirciogluhq/xlang-docs/commit/616e6b96597e525338cfb28c05bc0278ea58e1ea))
+* **xl:** a version whose commit cannot be checked is refused ([6311506](https://github.com/hasirciogluhq/xlang-docs/commit/63115066348432427a0c0640a74cd675fc54c3d8))
+* xlc 1.0.0-rc.34 ([c994550](https://github.com/hasirciogluhq/xlang-docs/commit/c9945509a8e36303ce3268aec75f46832e02cfa0))
+
 ## [0.1.3](https://github.com/hasirciogluhq/xlang-docs/compare/v0.1.2...v0.1.3) (2026-12-26)
 
 
