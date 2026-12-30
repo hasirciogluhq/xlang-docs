@@ -77,7 +77,10 @@ xl-web = "v3.0.0"
 
 The index only lists packages; the code always comes from its repository. A repository that is not listed installs too.
 
-- `XL_REGISTRY=off` asks the index nothing. Then no name of a private repository leaves your machine.
+- If the index cannot be asked, a version installs only when `xlang.lock` has its commit. `xl` prints a note, and vulnerabilities are not checked.
+- If the index cannot be asked and the lock has no commit for the version, `xl` stops with `E0745`. Nothing is installed, and `xlang.toml` and `xlang.lock` stay as they are. Try again later.
+- `xl install PROGRAM` has no lock for the program, so it always needs an answer of the index or `XL_REGISTRY=off`.
+- `XL_REGISTRY=off` asks the index nothing and installs without this check. Then no name of a private repository leaves your machine.
 - `XL_REGISTRY=URL` asks another one.
 
 ## Private repositories

@@ -15,6 +15,7 @@ description: The codes that xl itself reports, and what to do.
 | `E0743` | one short name means two repositories in the build, or hides a module | write the repository in place of the short name |
 | `E0744` | git failed, there is no release, or a tag moved to another commit | read what git says; ask the author about a moved tag |
 | `E0745` | the package index or the documentation did not answer, or does not know the name | check the network; name the repository |
+| `E0745` | the commit of a new version could not be checked, because the package index could not be asked | try again later; `XL_REGISTRY=off` installs without the check |
 | `E0746` | the package index has another commit for this version, or the short name went to another package lately | do not install a version whose commit differs; `--yes` when you want the new package of a name |
 | `E0790` | no compiler or no standard library | `xl lc install`, `xl std install` |
 | `E0791` | a release was not found or not downloaded | check the version and the network |
